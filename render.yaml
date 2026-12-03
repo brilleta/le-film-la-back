@@ -34,9 +34,9 @@ services:
       # À renseigner après la première inscription (redémarrage automatique → promotion ADMIN)
       - key: ADMIN_EMAIL
         sync: false
-      # Kafka Aiven : profil prod = SASL_SSL (voir application-prod.properties)
+      # prod = réglages communs (Grafana Cloud) ; aiven = Kafka Aiven en SASL_SSL (application-aiven.properties)
       - key: SPRING_PROFILES_ACTIVE
-        value: prod
+        value: prod,aiven
       # Hôte:port SASL du service Aiven (onglet Overview, « Service URI », une fois SASL activé)
       - key: KAFKA_BOOTSTRAP_SERVERS
         sync: false

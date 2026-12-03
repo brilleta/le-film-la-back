@@ -20,7 +20,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * Le profil prod (Aiven) doit se câbler sans broker SASL sous la main : on vérifie la configuration produite.
+ * Le profil aiven (avec prod, comme sur Render) doit se câbler sans broker SASL sous la main : on vérifie la configuration produite.
  * Sans conteneur Kafka exprès : ses {@code KafkaConnectionDetails} (@ServiceConnection) imposeraient PLAINTEXT
  * et masqueraient le profil. Listeners, Kafka Streams et création de topics désactivés : aucune connexion n'est tentée.
  */
@@ -28,9 +28,9 @@ import org.testcontainers.utility.DockerImageName;
 		"KAFKA_CA_CERT=classpath:kafka-test-ca.pem", "spring.kafka.bootstrap-servers=kafka.invalid:9092",
 		"spring.kafka.listener.auto-startup=false", "spring.kafka.admin.auto-create=false",
 		"spring.kafka.streams.auto-startup=false" })
-@ActiveProfiles("prod")
-@Import(ProdKafkaProfileTest.PostgresOnly.class)
-class ProdKafkaProfileTest {
+@ActiveProfiles({ "prod", "aiven" })
+@Import(AivenKafkaProfileTest.PostgresOnly.class)
+class AivenKafkaProfileTest {
 
 	@TestConfiguration(proxyBeanMethods = false)
 	static class PostgresOnly {
