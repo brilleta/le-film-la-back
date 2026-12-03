@@ -20,17 +20,16 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * Le profil prod (Aiven) doit se câbler sans broker SASL sous la main : on vérifie la configuration produite.
+ * Le profil prod (VPS Dokploy, Kafka du compose) ne doit rien imposer de SASL : le client reste en PLAINTEXT.
  * Sans conteneur Kafka exprès : ses {@code KafkaConnectionDetails} (@ServiceConnection) imposeraient PLAINTEXT
  * et masqueraient le profil. Listeners, Kafka Streams et création de topics désactivés : aucune connexion n'est tentée.
  */
-@SpringBootTest(properties = { "KAFKA_USERNAME=avnadmin", "KAFKA_PASSWORD=secret-de-test",
-		"KAFKA_CA_CERT=classpath:kafka-test-ca.pem", "spring.kafka.bootstrap-servers=kafka.invalid:9092",
+@SpringBootTest(properties = { "spring.kafka.bootstrap-servers=kafka.invalid:9092",
 		"spring.kafka.listener.auto-startup=false", "spring.kafka.admin.auto-create=false",
 		"spring.kafka.streams.auto-startup=false" })
 @ActiveProfiles("prod")
-@Import(ProdKafkaProfileTest.PostgresOnly.class)
-class ProdKafkaProfileTest {
+@Import(ProdProfileTest.PostgresOnly.class)
+class ProdProfileTest {
 
 	@TestConfiguration(proxyBeanMethods = false)
 	static class PostgresOnly {
@@ -52,16 +51,12 @@ class ProdKafkaProfileTest {
 	StreamsBuilderFactoryBean streamsBuilderFactoryBean;
 
 	@Test
-	void producerConsumerAndStreamsUseSaslSslWithScramCredentialsAndAivenCa() {
+	void producerConsumerAndStreamsStayInPlaintextWithoutSasl() {
 		for (Map<Object, Object> config : new Map[] { producerFactory.getConfigurationProperties(),
 				consumerFactory.getConfigurationProperties(), streamsBuilderFactoryBean.getStreamsConfiguration() }) {
-			assertThat(config).containsEntry(CommonClientConfigs.SECURITY_PROTOCOL_CONFIG, "SASL_SSL")
-				.containsEntry(SaslConfigs.SASL_MECHANISM, "SCRAM-SHA-256");
-			assertThat(config.get(SaslConfigs.SASL_JAAS_CONFIG).toString()).contains("ScramLoginModule")
-				.contains("username=\"avnadmin\"")
-				.contains("password=\"secret-de-test\"");
-			// Le SSL bundle Spring Boot fournit un truststore ou une fabrique de sockets au client Kafka
-			assertThat(config.keySet()).anyMatch(key -> key.toString().startsWith("ssl."));
+			assertThat(config.getOrDefault(CommonClientConfigs.SECURITY_PROTOCOL_CONFIG, "PLAINTEXT"))
+				.isEqualTo("PLAINTEXT");
+			assertThat(config).doesNotContainKey(SaslConfigs.SASL_JAAS_CONFIG);
 		}
 	}
 }

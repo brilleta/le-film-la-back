@@ -2,7 +2,7 @@
 
 API de l'appli de recherche de films et séries "le-film-la".
 Le front React est dans un repo séparé et appelle ce back via `/api` (proxy nginx en prod).
-Déploiement : Render (web service Docker, plan free, région Frankfurt) + Postgres Neon + Kafka Aiven (free, SASL_SSL via le profil `prod`, `application-prod.properties`) ; voir `render.yaml`. Le back s'endort après 15 min sans trafic.
+Déploiement : VPS Hetzner (Arm, 4 Go) + Dokploy, `docker-compose.prod.yml` (front construit depuis son dépôt GitHub, back, Postgres et Kafka KRaft avec volumes nommés, limites mémoire), profil `prod` (Kafka en PLAINTEXT dans le réseau du compose). Seul le front a un domaine ; variables dans l'onglet Environment de Dokploy (écrites dans un `.env`, passées au back par `env_file`) ; push sur `main` = redéploiement (webhooks des deux dépôts). Pas de sauvegarde de la base (choix assumé). Voir le README.
 
 ## Stack
 - Java 21, Spring Boot, Maven (wrapper)
@@ -22,8 +22,8 @@ Déploiement : Render (web service Docker, plan free, région Frankfurt) + Postg
 - `ANTHROPIC_API_KEY`, `TMDB_TOKEN`, `ANTHROPIC_MODEL` (optionnel)
 - `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`
 - `JWT_SECRET` (base64, 32 octets min., sinon refus de démarrer), `JWT_TTL` (optionnel, défaut `PT24H`), `AUTH_COOKIE_SECURE` (optionnel, défaut `true` ; `false` seulement en dev HTTP)
-- `KAFKA_BOOTSTRAP_SERVERS` (défaut `localhost:9094`), `KAFKA_TOPIC_PARTITIONS` (défaut 3), `KAFKA_TOPIC_REPLICATION_FACTOR` (défaut 1 ; = nombre de brokers Aiven)
-- Profil `prod` seulement : `SPRING_PROFILES_ACTIVE=prod`, `KAFKA_USERNAME`, `KAFKA_PASSWORD`, `KAFKA_CA_CERT` (PEM inline)
+- `KAFKA_BOOTSTRAP_SERVERS` (défaut `localhost:9094`), `KAFKA_TOPIC_PARTITIONS` (défaut 3), `KAFKA_TOPIC_REPLICATION_FACTOR` (défaut 1 ; = nombre de brokers)
+- Profil `prod` (`SPRING_PROFILES_ACTIVE=prod`, fixé par `docker-compose.prod.yml`) : header Grafana Cloud (`OTLP_AUTHORIZATION`)
 - `MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT` (optionnel, URL OTLP/HTTP des traces, `…/v1/traces`), `MANAGEMENT_OPENTELEMETRY_LOGGING_EXPORT_OTLP_ENDPOINT` (`…/v1/logs`), `MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED` + `MANAGEMENT_OTLP_METRICS_EXPORT_URL` (`…/v1/metrics`), `OTLP_AUTHORIZATION` (prod : `Basic <base64(instanceId:token)>` de Grafana Cloud), `TRACING_SAMPLING_PROBABILITY` (optionnel, défaut 1.0) ; à passer en vraies variables d'environnement, pas dans `.env`
 - `ADMIN_EMAIL` (optionnel) : au démarrage, ce compte passe ADMIN + accès IA, **seulement si aucun ADMIN n'existe encore** (pas de promotion à l'inscription : les emails ne sont pas vérifiés)
 - Les tests importent aussi `.env` : toute valeur qui influe sur un test doit être fixée dans `src/test/resources/config/application.properties`

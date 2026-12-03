@@ -87,7 +87,7 @@ Chaque requête produit une **trace OpenTelemetry** : le span de la requête HTT
 
 **`X-Trace-Id`** : chaque réponse de l'API (erreurs comprises) porte l'identifiant de sa trace, ce qui permet de retrouver une requête précise dans Tempo à partir d'une capture d'écran ou d'un signalement.
 
-**En prod**, les trois signaux partent vers Grafana Cloud (offre gratuite) : variables `MANAGEMENT_*` et `OTLP_AUTHORIZATION` dans Render (voir `render.yaml`), le header d'authentification est ajouté par `application-prod.properties`. Le dashboard s'importe tel quel dans Grafana Cloud (*Dashboards* → *New* → *Import*) : les sources de métriques et de logs se choisissent dans les listes en haut. Le back envoie environ 1 200 séries de métriques, pour une limite de 10 000 sur l'offre gratuite.
+**En prod**, les trois signaux partent vers Grafana Cloud (offre gratuite) : variables `MANAGEMENT_*` et `OTLP_AUTHORIZATION` dans l'onglet Environment de Dokploy, le header d'authentification est ajouté par `application-prod.properties`. Le dashboard s'importe tel quel dans Grafana Cloud (*Dashboards* → *New* → *Import*) : les sources de métriques et de logs se choisissent dans les listes en haut. Le back envoie environ 1 200 séries de métriques, pour une limite de 10 000 sur l'offre gratuite.
 
 `docker compose up --build` active traces, logs et métriques. Pour lancer le back hors de compose :
 
@@ -138,16 +138,14 @@ Voir le contrat détaillé dans `CLAUDE.md`. En résumé :
 
 ## Déploiement
 
-Render (web service Docker, plan gratuit, région Frankfurt), PostgreSQL Neon et Kafka Aiven (plan free). Le blueprint est dans `render.yaml` ; les secrets sont saisis dans le dashboard Render, jamais versionnés. Le service s'endort après 15 minutes sans trafic : grâce à l'outbox, les événements produits juste avant la mise en veille sont publiés au réveil.
+Un VPS (Hetzner, Arm, 4 Go) piloté par [Dokploy](https://dokploy.com), qui déploie `docker-compose.prod.yml` : front (construit depuis son dépôt, nginx proxifie `/api`), back, PostgreSQL et Kafka KRaft, avec volumes nommés et limite mémoire par service. Seul le front reçoit un domaine (HTTPS Let's Encrypt via Traefik) ; le back, la base et Kafka ne sont joignables que dans le réseau du compose. Environ 1 Go de RAM pour l'appli complète.
 
-### Kafka sur Aiven
+1. Dans Dokploy : service **Compose** (type Docker Compose), provider Git sur ce dépôt, branche `main`, chemin `./docker-compose.prod.yml`.
+2. Onglet **Environment** : `DB_USERNAME`, `DB_PASSWORD` (nouveaux, base locale au VPS), `TMDB_TOKEN`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `JWT_SECRET`, `ADMIN_EMAIL`, et les variables Grafana Cloud (`MANAGEMENT_*`, `OTLP_AUTHORIZATION`). Le compose fixe lui-même `SPRING_PROFILES_ACTIVE=prod`, `DB_URL` et `KAFKA_BOOTSTRAP_SERVERS`. Une ligne Grafana sans valeur doit être supprimée, pas laissée vide.
+3. Onglet **Domains** : service `front`, port 80, HTTPS Let's Encrypt, puis redéployer (les labels Traefik sont posés au déploiement).
+4. Webhook de déploiement (onglet Deployments) ajouté aux deux dépôts GitHub (back et front), événement push : tout push sur `main` redéploie.
 
-1. Créer un service Apache Kafka (plan free) dans le projet Aiven.
-2. Activer SASL : Service settings → Advanced configuration → `kafka_authentication_methods.sasl` = true. Le « Service URI » affiche alors un hôte:port SASL.
-3. Récupérer l'utilisateur et le mot de passe (onglet Users) et le certificat CA du projet (Overview → « CA certificate »).
-4. Renseigner dans Render : `SPRING_PROFILES_ACTIVE=prod`, `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_USERNAME`, `KAFKA_PASSWORD`, `KAFKA_CA_CERT` (contenu PEM complet) et `KAFKA_TOPIC_REPLICATION_FACTOR` (nombre de brokers du plan, 1 sur le free).
-
-Le profil `prod` (`application-prod.properties`) bascule le client en `SASL_SSL` + `SCRAM-SHA-256` et fait confiance au CA Aiven via un SSL bundle Spring Boot. Les topics sont créés au premier démarrage.
+Pas de sauvegarde de la base : choix assumé pour un projet de démo, une base perdue repart vide au redéploiement.
 
 ---
 
