@@ -1,4 +1,4 @@
-# Prod auto-hébergée : toute l'appli sur un VPS, déployée par Dokploy (voir DEPLOY.md).
+# Prod auto-hébergée : toute l'appli sur un VPS, déployée par Dokploy (voir le README, section Déploiement).
 # Dokploy écrit les variables de l'onglet Environment dans un .env à côté de ce fichier : elles servent à
 # l'interpolation ${…} et sont passées au back par env_file. Seul le front reçoit un domaine (onglet Domains,
 # service front, port 80) ; nginx y proxifie /api vers le back, qui n'est jamais exposé directement.
@@ -50,7 +50,7 @@ services:
       POSTGRES_DB: lefilmla
       POSTGRES_USER: ${DB_USERNAME:?DB_USERNAME manquant}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD manquant}
-    # Volume nommé : sauvegardé vers S3 par les Volume Backups de Dokploy (voir DEPLOY.md)
+    # Volume nommé : sauvegardé vers S3 par les Volume Backups de Dokploy (voir le README, section Déploiement)
     volumes:
       - postgres-data:/var/lib/postgresql
     mem_limit: 256m

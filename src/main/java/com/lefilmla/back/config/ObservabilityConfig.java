@@ -24,7 +24,7 @@ import org.springframework.http.server.observation.ServerRequestObservationConte
 /**
  * Écarte des traces ce qui n'aide pas à diagnostiquer et noierait les vraies requêtes :
  * <ul>
- * <li>les sondes {@code /actuator/**} (Render vérifie la santé en continu) ;</li>
+ * <li>les sondes {@code /actuator/**} (healthcheck Docker en continu) ;</li>
  * <li>le flux SSE des stats, ouvert 15 min : un span de 15 min ne dit rien d'utile ;</li>
  * <li>les tâches {@code @Scheduled} (balayage de l'outbox toutes les 2 s) ;</li>
  * <li>les observations internes de Spring Security (une dizaine de spans par requête).</li>

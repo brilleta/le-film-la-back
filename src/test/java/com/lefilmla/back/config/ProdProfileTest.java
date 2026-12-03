@@ -20,8 +20,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * Le profil prod seul (VPS Dokploy, Kafka du compose) ne doit rien imposer de SASL : le client reste en PLAINTEXT.
- * Même montage que {@link AivenKafkaProfileTest} : pas de conteneur Kafka, aucune connexion tentée.
+ * Le profil prod (VPS Dokploy, Kafka du compose) ne doit rien imposer de SASL : le client reste en PLAINTEXT.
+ * Sans conteneur Kafka exprès : ses {@code KafkaConnectionDetails} (@ServiceConnection) imposeraient PLAINTEXT
+ * et masqueraient le profil. Listeners, Kafka Streams et création de topics désactivés : aucune connexion n'est tentée.
  */
 @SpringBootTest(properties = { "spring.kafka.bootstrap-servers=kafka.invalid:9092",
 		"spring.kafka.listener.auto-startup=false", "spring.kafka.admin.auto-create=false",

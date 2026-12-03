@@ -17,7 +17,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 /**
  * Diffusion des statistiques en Server-Sent Events : un snapshot à l'abonnement, puis à chaque tick.
  * Un snapshot est calculé une fois par tick et par profondeur demandée, quel que soit le nombre d'abonnés.
- * Le tick régulier sert aussi de heartbeat : nginx et le proxy Render ne coupent pas une connexion qui parle.
+ * Le tick régulier sert aussi de heartbeat : nginx et Traefik ne coupent pas une connexion qui parle.
  * Le navigateur ({@code EventSource}) se reconnecte seul après le timeout ou une coupure.
  */
 @Component

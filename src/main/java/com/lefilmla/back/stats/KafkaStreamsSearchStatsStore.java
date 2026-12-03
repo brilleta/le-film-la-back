@@ -9,7 +9,7 @@ import org.springframework.kafka.config.StreamsBuilderFactoryBean;
 import org.springframework.stereotype.Component;
 
 /**
- * Interactive query sur l'instance locale. Une seule instance tourne (Render) : elle possède toutes les partitions,
+ * Interactive query sur l'instance locale. Une seule instance tourne : elle possède toutes les partitions,
  * le store composite couvre donc tout le topic. Avec plusieurs instances, il faudrait interroger les autres
  * ({@code KafkaStreams#queryMetadataForKey}) ou passer par une table partagée.
  */
