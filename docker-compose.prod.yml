@@ -87,7 +87,9 @@ services:
       KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
     volumes:
       - kafka-data:/var/lib/kafka/data
-    mem_limit: 768m
+    # Heap 384 Mo + mémoire hors heap (threads, buffers réseau, page cache des segments) : ~530 Mo mesurés en prod
+    # au repos, 1 Go laisse la marge d'un pic sans risque d'être tué par la limite
+    mem_limit: 1g
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
       interval: 10s
