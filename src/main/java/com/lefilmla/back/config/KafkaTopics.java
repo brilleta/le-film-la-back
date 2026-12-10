@@ -19,6 +19,9 @@ public class KafkaTopics {
 	/** Une recherche (classique ou IA), anonyme ; clé = mode de recherche. Source des statistiques temps réel. */
 	public static final String SEARCH_EVENTS = "search.events";
 
+	/** Changements de « Ma liste » (ajout, statut, note, retrait) ; clé = utilisateur. Pas encore de consommateur. */
+	public static final String USER_TITLES_EVENTS = "user-titles.events";
+
 	/** Suffixe des Dead Letter Topics (convention Spring Kafka). */
 	public static final String DLT_SUFFIX = ".DLT";
 
@@ -44,6 +47,11 @@ public class KafkaTopics {
 	@Bean
 	NewTopic searchEventsTopic() {
 		return TopicBuilder.name(SEARCH_EVENTS).partitions(partitions).replicas(replicationFactor).build();
+	}
+
+	@Bean
+	NewTopic userTitlesEventsTopic() {
+		return TopicBuilder.name(USER_TITLES_EVENTS).partitions(partitions).replicas(replicationFactor).build();
 	}
 
 	/** Messages que le consommateur n'a pas pu traiter ; une partition suffit, ils sont rares et inspectés à la main. */
