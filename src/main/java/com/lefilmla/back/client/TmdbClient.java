@@ -38,7 +38,7 @@ public class TmdbClient {
 	public JsonNode details(TitleType type, long id) {
 		return get(uri -> uri.path("/{type}/{id}")
 			.queryParam("language", language)
-			.queryParam("append_to_response", "credits,videos")
+			.queryParam("append_to_response", "credits,videos,watch/providers,recommendations")
 			.build(type.tmdbName(), id));
 	}
 
