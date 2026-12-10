@@ -18,6 +18,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +28,8 @@ import tools.jackson.databind.JsonNode;
 /** « Ma liste » : titres à voir ou vus, note et review optionnelles ; chaque changement part dans l'outbox. */
 @Service
 public class UserTitleService {
+
+	private static final Logger log = LoggerFactory.getLogger(UserTitleService.class);
 
 	static final int MAX_TITLE_LENGTH = 500;
 
@@ -100,6 +104,22 @@ public class UserTitleService {
 			repository.delete(entry);
 			events.removed(entry, clock.instant());
 		});
+	}
+
+	/**
+	 * Modération : retire la review d'une entrée (note et statut gardés). Idempotent si la review a déjà disparu ;
+	 * 404 si l'entrée n'existe plus.
+	 */
+	@Transactional
+	public void removeReview(AuthenticatedUser admin, UUID entryId) {
+		UserTitle entry = repository.findById(entryId).orElseThrow(UserTitleNotFoundException::new);
+		if (entry.getReview() == null) {
+			return;
+		}
+		Instant now = clock.instant();
+		entry.apply(entry.getStatus(), entry.getRatingHalfStars(), null, now);
+		events.moderated(entry, userId(admin), now);
+		log.info("Review {} supprimée par l'admin {}", entryId, admin.id());
 	}
 
 	/** 0,5 à 5 par pas de 0,5 → 1 à 10 demi-étoiles. */

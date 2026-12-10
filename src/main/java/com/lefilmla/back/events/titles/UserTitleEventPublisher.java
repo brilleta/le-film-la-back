@@ -20,16 +20,26 @@ public class UserTitleEventPublisher {
 
 	/** Ajout ou modification : l'état publié est celui de l'entrée après écriture. */
 	public void saved(UserTitleEventType type, UserTitle entry, UserTitleStatus previousStatus, Instant now) {
+		saved(type, entry, previousStatus, now, null);
+	}
+
+	/** Review supprimée par un admin : l'événement garde la trace du modérateur. */
+	public void moderated(UserTitle entry, UUID admin, Instant now) {
+		saved(UserTitleEventType.UPDATED, entry, entry.getStatus(), now, admin);
+	}
+
+	private void saved(UserTitleEventType type, UserTitle entry, UserTitleStatus previousStatus, Instant now,
+			UUID moderatedBy) {
 		Integer halfStars = entry.getRatingHalfStars();
 		append(new UserTitleEvent(UserTitleEvent.SCHEMA_VERSION, UUID.randomUUID(), type, entry.getUserId(),
 				entry.getMediaType().tmdbName(), entry.getTmdbId(), previousStatus, entry.getStatus(),
-				halfStars == null ? null : halfStars / 2.0, entry.getReview() != null, now));
+				halfStars == null ? null : halfStars / 2.0, entry.getReview() != null, now, moderatedBy));
 	}
 
 	public void removed(UserTitle entry, Instant now) {
 		append(new UserTitleEvent(UserTitleEvent.SCHEMA_VERSION, UUID.randomUUID(), UserTitleEventType.REMOVED,
 				entry.getUserId(), entry.getMediaType().tmdbName(), entry.getTmdbId(), entry.getStatus(), null, null,
-				false, now));
+				false, now, null));
 	}
 
 	private void append(UserTitleEvent event) {
