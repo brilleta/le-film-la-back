@@ -85,6 +85,10 @@ public class SearchTracker {
 		JsonNode results = response.path("results");
 		List<String> titles = new ArrayList<>();
 		for (JsonNode result : results) {
+			// Les stats suivent les titres trouvés : une personne n'en est pas un.
+			if ("person".equals(result.path("media_type").asString(""))) {
+				continue;
+			}
 			String title = result.path("title").asString(result.path("name").asString(""));
 			if (!title.isBlank()) {
 				titles.add(title);

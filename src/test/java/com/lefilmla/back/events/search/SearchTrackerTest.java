@@ -41,7 +41,8 @@ class SearchTrackerTest {
 	@Test
 	void classicSearchPublishesResultsAndTitles() {
 		JsonNode response = JsonMapper.builder().build().readTree("""
-				{"results":[{"id":1,"title":"Dune"},{"id":2,"name":"Dune : Prophecy"},{"id":3}]}
+				{"results":[{"id":1,"title":"Dune"},{"id":2,"name":"Dune : Prophecy"},{"id":3},
+				  {"id":4,"media_type":"person","name":"Denis Villeneuve"}]}
 				""");
 
 		assertThat(tracker.classic("Dune", () -> response)).isSameAs(response);
@@ -49,7 +50,7 @@ class SearchTrackerTest {
 		SearchEvent event = published();
 		assertThat(event.mode()).isEqualTo(SearchMode.CLASSIC);
 		assertThat(event.query()).isEqualTo("dune");
-		assertThat(event.resultCount()).isEqualTo(3);
+		assertThat(event.resultCount()).isEqualTo(4);
 		assertThat(event.titles()).containsExactly("Dune", "Dune : Prophecy");
 		assertThat(event.outcome()).isEqualTo(SearchOutcome.SUCCESS);
 		assertThat(event.cacheHit()).isFalse();

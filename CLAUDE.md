@@ -45,9 +45,10 @@ Déploiement : VPS Hetzner (Arm, 4 Go) + Dokploy, `docker-compose.prod.yml` (fro
 - `exception/` : @ControllerAdvice et exceptions métier
 
 ## Contrat d'API (ne pas le casser : le front en dépend)
-- `GET /api/movies/search?q=` : TMDB `/search/multi`, `language=fr-FR`
+- `GET /api/movies/search?q=` : TMDB `/search/multi`, `language=fr-FR`, films, séries **et personnes** (`media_type: "person"`, `known_for`, `known_for_department`, `profile_path`) ; les personnes ne comptent pas dans les titres des stats (`SearchTracker`)
 - `GET /api/movies/{type}/{id}` : détail (`movie` ou `tv`) avec credits et videos
-- `GET /api/trending` : tendances de la semaine
+- `GET /api/trending` : tendances de la semaine, sans les personnes
+- `GET /api/people/{id}` : personne TMDB (`/person/{id}`) avec `combined_credits` (`cast` et `crew`, films et séries, champ `media_type`) ; biographie vide en français → version `en-US` et champ ajouté `biography_language: "en"` (`PersonService`) ; 404 `NOT_FOUND`
 - `POST /api/ai/search` `{ "description" }` → `{ "results": [{ "tmdbId", "type", "title", "year", "posterPath", "voteAverage", "reason" }] }`
   - connecté (401 `UNAUTHENTICATED`) avec accès IA `GRANTED` (403 `AI_ACCESS_REQUIRED`), header CSRF obligatoire
 - Erreurs : `{ "error", "message" }`
@@ -88,7 +89,7 @@ Déploiement : VPS Hetzner (Arm, 4 Go) + Dokploy, `docker-compose.prod.yml` (fro
 - Aucune exception, `POST /api/ai/search` compris
 
 ### Règles d'accès
-- Publics : `/api/movies/**`, `/api/trending`, `/api/auth/**`, `/actuator/health`
+- Publics : `/api/movies/**`, `/api/people/**`, `/api/trending`, `/api/auth/**`, `/actuator/health`
 - `/api/admin/**` : rôle ADMIN
 - `/api/ai/search` : connecté + accès `GRANTED` (vérifié par `AiAccessInterceptor`, avant le cache et le rate limiting)
 - Tout le reste exige le cookie de session : 401 `UNAUTHENTICATED` sinon, y compris sur une route inexistante
