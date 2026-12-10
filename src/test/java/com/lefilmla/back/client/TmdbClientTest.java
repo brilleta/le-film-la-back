@@ -47,8 +47,8 @@ class TmdbClientTest {
 	}
 
 	@Test
-	void detailsAppendsCreditsVideosAndWatchProviders() {
-		server.expect(requestTo("https://tmdb.test/3/tv/42?language=fr-FR&append_to_response=credits,videos,watch/providers"))
+	void detailsAppendsCreditsVideosWatchProvidersAndRecommendations() {
+		server.expect(requestTo("https://tmdb.test/3/tv/42?language=fr-FR&append_to_response=credits,videos,watch/providers,recommendations"))
 			.andRespond(withSuccess("{\"id\":42}", MediaType.APPLICATION_JSON));
 
 		assertThat(client.details(TitleType.TV, 42).path("id").asInt()).isEqualTo(42);
@@ -75,7 +75,7 @@ class TmdbClientTest {
 
 	@Test
 	void notFoundIsTranslated() {
-		server.expect(requestTo("https://tmdb.test/3/movie/1?language=fr-FR&append_to_response=credits,videos,watch/providers"))
+		server.expect(requestTo("https://tmdb.test/3/movie/1?language=fr-FR&append_to_response=credits,videos,watch/providers,recommendations"))
 			.andRespond(withStatus(HttpStatus.NOT_FOUND));
 
 		assertThatThrownBy(() -> client.details(TitleType.MOVIE, 1)).isInstanceOf(TmdbNotFoundException.class);
