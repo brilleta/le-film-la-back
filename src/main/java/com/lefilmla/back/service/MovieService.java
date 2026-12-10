@@ -30,9 +30,20 @@ public class MovieService {
 		return "search:" + query;
 	}
 
+	/** Pays des offres de streaming affichées (TMDB les donne pour tous les pays, via JustWatch). */
+	static final String WATCH_REGION = "FR";
+
+	/**
+	 * Fiche TMDB ; {@code watch/providers} (tous les pays) est remplacé par {@code watch_providers} : les offres
+	 * françaises ({@code link}, {@code flatrate}, {@code rent}, {@code buy}) ou {@code null} s'il n'y en a pas.
+	 */
 	@Cacheable(cacheNames = CacheConfig.TMDB, key = "'details:' + #type + ':' + #id")
 	public JsonNode details(TitleType type, long id) {
-		return tmdbClient.details(type, id);
+		ObjectNode details = (ObjectNode) tmdbClient.details(type, id).deepCopy();
+		JsonNode providers = details.path("watch/providers").path("results").path(WATCH_REGION);
+		details.remove("watch/providers");
+		details.set("watch_providers", providers.isObject() ? providers : JsonNodeFactory.instance.nullNode());
+		return details;
 	}
 
 	@Cacheable(cacheNames = CacheConfig.TMDB, key = "'trending'")

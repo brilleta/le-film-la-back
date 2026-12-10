@@ -46,7 +46,7 @@ Déploiement : VPS Hetzner (Arm, 4 Go) + Dokploy, `docker-compose.prod.yml` (fro
 
 ## Contrat d'API (ne pas le casser : le front en dépend)
 - `GET /api/movies/search?q=` : TMDB `/search/multi`, `language=fr-FR`, films, séries **et personnes** (`media_type: "person"`, `known_for`, `known_for_department`, `profile_path`) ; les personnes ne comptent pas dans les titres des stats (`SearchTracker`)
-- `GET /api/movies/{type}/{id}` : détail (`movie` ou `tv`) avec credits et videos
+- `GET /api/movies/{type}/{id}` : détail (`movie` ou `tv`) avec credits et videos ; `watch/providers` de TMDB remplacé par `watch_providers` = offres France (`link`, `flatrate`, `rent`, `buy` : `[{ provider_id, provider_name, logo_path, display_priority }]`, données JustWatch) ou `null`
 - `GET /api/trending` : tendances de la semaine, sans les personnes
 - `GET /api/people/{id}` : personne TMDB (`/person/{id}`) avec `combined_credits` (`cast` et `crew`, films et séries, champ `media_type`) ; biographie vide en français → version `en-US` et champ ajouté `biography_language: "en"` (`PersonService`) ; 404 `NOT_FOUND`
 - `POST /api/ai/search` `{ "description" }` → `{ "results": [{ "tmdbId", "type", "title", "year", "posterPath", "voteAverage", "reason" }] }`
