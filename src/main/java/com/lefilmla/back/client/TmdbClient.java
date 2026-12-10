@@ -42,6 +42,20 @@ public class TmdbClient {
 			.build(type.tmdbName(), id));
 	}
 
+	/** Personne avec sa filmographie complète (rôles et postes techniques, films et séries). */
+	public JsonNode person(long id) {
+		return get(uri -> uri.path("/person/{id}")
+			.queryParam("language", language)
+			.queryParam("append_to_response", "combined_credits")
+			.build(id));
+	}
+
+	/** Biographie dans une autre langue, pour compléter une biographie vide dans la langue configurée. */
+	public String personBiography(long id, String otherLanguage) {
+		return get(uri -> uri.path("/person/{id}").queryParam("language", otherLanguage).build(id)).path("biography")
+			.asString("");
+	}
+
 	public JsonNode trending() {
 		return get(uri -> uri.path("/trending/all/week").queryParam("language", language).build());
 	}

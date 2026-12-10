@@ -56,6 +56,24 @@ class TmdbClientTest {
 	}
 
 	@Test
+	void personAppendsCombinedCredits() {
+		server.expect(requestTo("https://tmdb.test/3/person/31?language=fr-FR&append_to_response=combined_credits"))
+			.andRespond(withSuccess("{\"id\":31}", MediaType.APPLICATION_JSON));
+
+		assertThat(client.person(31).path("id").asInt()).isEqualTo(31);
+		server.verify();
+	}
+
+	@Test
+	void personBiographyUsesRequestedLanguage() {
+		server.expect(requestTo("https://tmdb.test/3/person/31?language=en-US"))
+			.andRespond(withSuccess("{\"biography\":\"Actor.\"}", MediaType.APPLICATION_JSON));
+
+		assertThat(client.personBiography(31, "en-US")).isEqualTo("Actor.");
+		server.verify();
+	}
+
+	@Test
 	void notFoundIsTranslated() {
 		server.expect(requestTo("https://tmdb.test/3/movie/1?language=fr-FR&append_to_response=credits,videos"))
 			.andRespond(withStatus(HttpStatus.NOT_FOUND));

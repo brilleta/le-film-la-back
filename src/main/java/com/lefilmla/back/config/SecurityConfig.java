@@ -53,7 +53,7 @@ public class SecurityConfig {
 			.authorizeHttpRequests(auth -> auth
 				// Dispatch ASYNC (fin d'un flux SSE) : la requête d'origine a déjà été autorisée
 				.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
-				.requestMatchers("/api/movies/**", "/api/trending", "/api/auth/**", "/actuator/health", "/error")
+				.requestMatchers("/api/movies/**", "/api/people/**", "/api/trending", "/api/auth/**", "/actuator/health", "/error")
 				.permitAll()
 				.requestMatchers("/api/admin/**").hasRole("ADMIN")
 				.anyRequest().authenticated())
