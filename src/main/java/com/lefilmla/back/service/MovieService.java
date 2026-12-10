@@ -20,8 +20,9 @@ public class MovieService {
 	}
 
 	@Cacheable(cacheNames = CacheConfig.TMDB, key = "T(com.lefilmla.back.service.MovieService).searchCacheKey(#query)")
+	/** Films, séries et personnes, tels que TMDB les renvoie (champ {@code media_type}). */
 	public JsonNode search(String query) {
-		return withoutPeople(tmdbClient.searchMulti(query));
+		return tmdbClient.searchMulti(query);
 	}
 
 	/** Clé de cache de {@link #search}, partagée avec le suivi des recherches pour détecter les hits. */

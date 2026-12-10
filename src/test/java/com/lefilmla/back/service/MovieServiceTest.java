@@ -24,14 +24,14 @@ class MovieServiceTest {
 	private final MovieService service = new MovieService(tmdbClient);
 
 	@Test
-	void searchRemovesPeopleAndKeepsTmdbFormat() {
+	void searchKeepsPeopleAndTmdbFormat() {
 		when(tmdbClient.searchMulti("nolan")).thenReturn(RESPONSE);
 
 		JsonNode result = service.search("nolan");
 
 		assertThat(result.path("page").asInt()).isEqualTo(1);
-		assertThat(result.path("results")).hasSize(2);
-		assertThat(result.path("results").get(1).path("name").asString()).isEqualTo("Dark");
+		assertThat(result.path("results")).hasSize(3);
+		assertThat(result.path("results").get(1).path("media_type").asString()).isEqualTo("person");
 	}
 
 	@Test

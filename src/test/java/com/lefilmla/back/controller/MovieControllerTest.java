@@ -37,15 +37,16 @@ class MovieControllerTest {
 	}
 
 	@Test
-	void searchReturnsResultsWithoutPeople() throws Exception {
+	void searchReturnsTitlesAndPeople() throws Exception {
 		when(tmdbClient.searchMulti("dune")).thenReturn(json("""
 				{"results":[{"id":1,"media_type":"movie","poster_path":"/a.jpg"},{"id":2,"media_type":"person"}]}
 				"""));
 
 		mockMvc.perform(get("/api/movies/search").param("q", "dune"))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.results.length()").value(1))
-			.andExpect(jsonPath("$.results[0].poster_path").value("/a.jpg"));
+			.andExpect(jsonPath("$.results.length()").value(2))
+			.andExpect(jsonPath("$.results[0].poster_path").value("/a.jpg"))
+			.andExpect(jsonPath("$.results[1].media_type").value("person"));
 	}
 
 	@Test
