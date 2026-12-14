@@ -1,10 +1,12 @@
 package com.lefilmla.back.controller;
 
+import com.lefilmla.back.dto.DeleteAccountRequest;
 import com.lefilmla.back.dto.LoginRequest;
 import com.lefilmla.back.dto.RegisterRequest;
 import com.lefilmla.back.dto.UserResponse;
 import com.lefilmla.back.security.AuthCookies;
 import com.lefilmla.back.security.AuthenticatedUser;
+import com.lefilmla.back.service.AccountDeletionService;
 import com.lefilmla.back.service.AuthService;
 import com.lefilmla.back.service.AuthService.AuthResult;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,6 +15,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -27,9 +30,13 @@ public class AuthController {
 
 	private final AuthCookies authCookies;
 
-	public AuthController(AuthService authService, AuthCookies authCookies) {
+	private final AccountDeletionService accountDeletionService;
+
+	public AuthController(AuthService authService, AuthCookies authCookies,
+			AccountDeletionService accountDeletionService) {
 		this.authService = authService;
 		this.authCookies = authCookies;
+		this.accountDeletionService = accountDeletionService;
 	}
 
 	@PostMapping("/register")
@@ -57,5 +64,14 @@ public class AuthController {
 	@GetMapping("/me")
 	UserResponse me(@AuthenticationPrincipal AuthenticatedUser principal) {
 		return authService.currentUser(principal);
+	}
+
+	/** Supprime le compte connecté et tout ce qui le concerne, puis le déconnecte. */
+	@DeleteMapping("/me")
+	ResponseEntity<Void> deleteAccount(@AuthenticationPrincipal AuthenticatedUser principal,
+			@Valid @RequestBody DeleteAccountRequest body, HttpServletRequest request, HttpServletResponse response) {
+		accountDeletionService.delete(principal, body.password());
+		authCookies.signOut(request, response);
+		return ResponseEntity.noContent().build();
 	}
 }

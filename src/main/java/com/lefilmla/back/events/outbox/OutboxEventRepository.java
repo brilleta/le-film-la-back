@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -25,4 +26,12 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> 
 	/** Date d'écriture du plus ancien événement pas encore publié, {@code null} si l'outbox est à jour. */
 	@Query("select min(e.createdAt) from OutboxEvent e where e.publishedAt is null")
 	Instant oldestPendingCreatedAt();
+
+	/**
+	 * Suppression de compte : événements dont la clé Kafka est l'id de la personne (accès IA, « Ma liste »), publiés
+	 * ou non. Ceux en attente ne partiront jamais ; ceux déjà publiés ne restent dans Kafka que le temps de sa rétention.
+	 */
+	@Modifying
+	@Query("delete from OutboxEvent e where e.messageKey = :messageKey")
+	int deleteByMessageKey(@Param("messageKey") String messageKey);
 }

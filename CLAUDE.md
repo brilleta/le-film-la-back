@@ -67,6 +67,7 @@ Déploiement : VPS Hetzner (Arm, 4 Go) + Dokploy, `docker-compose.prod.yml` (fro
 - `POST /api/auth/login` `{ "email", "password" }` → 200 `User` + cookie ; 401 `INVALID_CREDENTIALS` (même réponse que l'email existe ou non)
 - `POST /api/auth/logout` → 204, cookie supprimé
 - `GET /api/auth/me` → `User` ou 401 `UNAUTHENTICATED`
+- `DELETE /api/auth/me` `{ "password" }` → 204 + cookie supprimé : efface le compte et, par cascade, « Ma liste » (notes, reviews) et les parties du jeu ; efface aussi `ai_access_history` et les `outbox_events` clés par son id (`AccountDeletionService`, une transaction). 401 sans session, 403 `INVALID_PASSWORD` (pas 401 : la session reste valide), 409 `LAST_ADMIN` (seul admin), 400 mot de passe vide ; CSRF obligatoire. Restent : stats globales du jeu (anonymes), messages Kafka (rétention 7 jours), sauvegardes (30 jours)
 - Cookie de session `auth_token` : JWT, httpOnly, Secure (configurable), SameSite=Lax, Path=/
 - Login et register limités par IP (`rate-limit.auth.*`, 429 `RATE_LIMITED`)
 

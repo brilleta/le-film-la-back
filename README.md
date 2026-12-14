@@ -135,7 +135,7 @@ Voir le contrat détaillé dans `CLAUDE.md`. En résumé :
 
 - `GET /api/movies/search?q=`, `GET /api/movies/{movie|tv}/{id}`, `GET /api/trending`
 - `POST /api/ai/search` (connecté, accès IA accordé)
-- `POST /api/auth/register|login|logout`, `GET /api/auth/me`
+- `POST /api/auth/register|login|logout`, `GET /api/auth/me`, `DELETE /api/auth/me` (suppression du compte, mot de passe demandé)
 - `POST /api/ai/access-request`
 - `GET /api/admin/users`, `POST /api/admin/users/{id}/ai-access/grant|reject|revoke`, `GET /api/admin/users/{id}/ai-access/history` (rôle ADMIN)
 - Film du jour : `GET /api/daily/search?q=`, `GET /api/daily/{today|date}`, `POST /api/daily/{date}/guesses|give-up|import`, `GET /api/daily/{date}/hints/poster`, `GET /api/daily/{date}/stats`, `GET /api/daily/me/stats|games` ; admin : `GET /api/admin/daily`, `PUT|DELETE /api/admin/daily/{date}`

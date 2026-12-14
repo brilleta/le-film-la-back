@@ -30,4 +30,9 @@ public interface AiAccessHistoryRepository extends JpaRepository<AiAccessHistory
 			@Param("recordedAt") Instant recordedAt);
 
 	List<AiAccessHistoryEntry> findByUserIdOrderByOccurredAtDescIdDesc(UUID userId);
+
+	/** Suppression de compte : l'historique d'accès IA de la personne part avec elle. */
+	@Modifying
+	@Query("delete from AiAccessHistoryEntry e where e.userId = :userId")
+	int deleteByUserId(@Param("userId") UUID userId);
 }
