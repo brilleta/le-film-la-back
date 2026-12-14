@@ -50,7 +50,7 @@ services:
       POSTGRES_DB: lefilmla
       POSTGRES_USER: ${DB_USERNAME:?DB_USERNAME manquant}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD manquant}
-    # Volume nommé : sauvegardé vers S3 par les Volume Backups de Dokploy (voir le README, section Déploiement)
+    # Volume nommé : gardé entre deux déploiements, sauvegardé chaque nuit par le service backup
     volumes:
       - postgres-data:/var/lib/postgresql
     mem_limit: 256m
@@ -59,6 +59,37 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # pg_dump chaque nuit vers un stockage S3, dumps gardés BACKUP_RETENTION_DAYS jours (voir le README, section
+  # Sauvegardes). Sans les variables S3, le service tourne mais chaque sauvegarde échoue en le disant dans ses logs.
+  backup:
+    build: ./backup
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Paris
+      BACKUP_CRON: ${BACKUP_CRON:-30 3 * * *}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      BACKUP_PING_URL: ${BACKUP_PING_URL:-}
+      # Connexion à la base, lue par pg_dump et pg_restore
+      PGHOST: postgres
+      PGDATABASE: lefilmla
+      PGUSER: ${DB_USERNAME:?DB_USERNAME manquant}
+      PGPASSWORD: ${DB_PASSWORD:?DB_PASSWORD manquant}
+      # Stockage S3 (n'importe quel fournisseur compatible), configuré pour rclone par variables d'environnement
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_PREFIX: ${S3_PREFIX:-le-film-la}
+      RCLONE_CONFIG_S3_TYPE: s3
+      RCLONE_CONFIG_S3_PROVIDER: Other
+      RCLONE_CONFIG_S3_ENDPOINT: ${S3_ENDPOINT:-}
+      RCLONE_CONFIG_S3_REGION: ${S3_REGION:-auto}
+      RCLONE_CONFIG_S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      RCLONE_CONFIG_S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      # Clé limitée au bucket : ne pas tenter de le créer
+      RCLONE_CONFIG_S3_NO_CHECK_BUCKET: "true"
+    mem_limit: 128m
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   # Kafka KRaft, un seul nœud broker + controller, joignable seulement dans le réseau du compose (kafka:9092).
   # Contrairement au compose de dev, les données sont gardées : outbox déjà publiée, offsets des consommateurs.

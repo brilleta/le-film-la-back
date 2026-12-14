@@ -2,7 +2,7 @@
 
 API de l'appli de recherche de films et séries "le-film-la".
 Le front React est dans un repo séparé et appelle ce back via `/api` (proxy nginx en prod).
-Déploiement : VPS Hetzner (Arm, 4 Go) + Dokploy, `docker-compose.prod.yml` (front construit depuis son dépôt GitHub, back, Postgres et Kafka KRaft avec volumes nommés, limites mémoire), profil `prod` (Kafka en PLAINTEXT dans le réseau du compose). Seul le front a un domaine ; variables dans l'onglet Environment de Dokploy (écrites dans un `.env`, passées au back par `env_file`) ; push sur `main` = redéploiement (webhooks des deux dépôts). Pas de sauvegarde de la base (choix assumé). Voir le README.
+Déploiement : VPS Hetzner (Arm, 4 Go) + Dokploy, `docker-compose.prod.yml` (front construit depuis son dépôt GitHub, back, Postgres et Kafka KRaft avec volumes nommés, limites mémoire), profil `prod` (Kafka en PLAINTEXT dans le réseau du compose). Seul le front a un domaine ; variables dans l'onglet Environment de Dokploy (écrites dans un `.env`, passées au back par `env_file`) ; push sur `main` = redéploiement (webhooks des deux dépôts). Sauvegarde : service `backup` (`backup/`, pg_dump nocturne vers S3 via rclone, rétention 30 jours, `restore.sh`), variables `S3_*` et `BACKUP_*` dans Dokploy. Voir le README.
 
 ## Stack
 - Java 21, Spring Boot, Maven (wrapper)
