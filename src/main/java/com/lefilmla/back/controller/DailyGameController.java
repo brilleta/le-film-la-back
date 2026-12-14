@@ -9,7 +9,13 @@ import com.lefilmla.back.daily.GuessRequest;
 import com.lefilmla.back.daily.GuessResponse;
 import com.lefilmla.back.security.AuthenticatedUser;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import java.time.Duration;
 import java.util.List;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,6 +29,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/daily")
 public class DailyGameController {
+
+	private static final int MAX_ATTEMPTS = 10_000;
 
 	private final DailyGameService service;
 
@@ -38,9 +46,22 @@ public class DailyGameController {
 		return service.search(q);
 	}
 
+	/** {@code attempts} : essais déjà faits par un joueur anonyme, pour les indices débloqués. */
 	@GetMapping("/{date}")
-	DailyGameInfo info(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable String date) {
-		return service.info(dates.resolve(date, user));
+	DailyGameInfo info(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable String date,
+			@RequestParam(defaultValue = "0") @Min(0) @Max(MAX_ATTEMPTS) int attempts) {
+		return service.info(dates.resolve(date, user), attempts);
+	}
+
+	/** Affiche floutée (PNG) ; mise en cache par le navigateur seulement, le temps de la journée. */
+	@GetMapping(value = "/{date}/hints/poster", produces = MediaType.IMAGE_PNG_VALUE)
+	ResponseEntity<byte[]> poster(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable String date,
+			@RequestParam int level, @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_ATTEMPTS) int attempts) {
+		byte[] png = service.poster(dates.resolve(date, user), level, attempts);
+		return ResponseEntity.ok()
+			.cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())
+			.contentType(MediaType.IMAGE_PNG)
+			.body(png);
 	}
 
 	@PostMapping("/{date}/guesses")

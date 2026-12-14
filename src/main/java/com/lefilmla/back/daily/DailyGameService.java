@@ -2,6 +2,7 @@ package com.lefilmla.back.daily;
 
 import com.lefilmla.back.client.TmdbClient;
 import com.lefilmla.back.exception.ConflictException;
+import com.lefilmla.back.exception.ForbiddenException;
 import com.lefilmla.back.exception.InvalidRequestException;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -31,16 +32,44 @@ public class DailyGameService {
 
 	private final DailyCalendar calendar;
 
+	private final HintProperties hintProperties;
+
+	private final PosterBlurrer posterBlurrer;
+
 	public DailyGameService(DailyMovieService dailyMovies, TmdbClient tmdbClient, MovieComparator comparator,
-			DailyCalendar calendar) {
+			DailyCalendar calendar, HintProperties hintProperties, PosterBlurrer posterBlurrer) {
 		this.dailyMovies = dailyMovies;
 		this.tmdbClient = tmdbClient;
 		this.comparator = comparator;
 		this.calendar = calendar;
+		this.hintProperties = hintProperties;
+		this.posterBlurrer = posterBlurrer;
 	}
 
-	public DailyGameInfo info(LocalDate date) {
-		return new DailyGameInfo(calendar.gameNumber(date), date);
+	/** {@code attempts} : essais déjà faits (envoyé par le client pour un anonyme). */
+	public DailyGameInfo info(LocalDate date, int attempts) {
+		return new DailyGameInfo(calendar.gameNumber(date), date, hints(date, attempts));
+	}
+
+	/** Indices débloqués après {@code attempts} essais ; le slogan n'est calculé (appel TMDB) qu'une fois débloqué. */
+	Hints hints(LocalDate date, int attempts) {
+		String tagline = attempts >= hintProperties.taglineAt()
+				? TaglineHint.of(tmdbClient.movieWithCredits(dailyMovies.movieFor(date).getTmdbId()),
+						comparator.castSize())
+				: null;
+		return new Hints(tagline, hintProperties.posterLevel(attempts), hintProperties.nextHintAt(attempts));
+	}
+
+	/** Affiche floutée du film du jour ; 403 {@code HINT_LOCKED} si le palier n'est pas atteint. */
+	public byte[] poster(LocalDate date, int level, int attempts) {
+		if (level < 1 || level > 2) {
+			throw new InvalidRequestException("Niveau d'affiche : 1 ou 2");
+		}
+		if (hintProperties.posterLevel(attempts) < level) {
+			throw new ForbiddenException("HINT_LOCKED", "Indice pas encore débloqué");
+		}
+		JsonNode mystery = tmdbClient.movieWithCredits(dailyMovies.movieFor(date).getTmdbId());
+		return posterBlurrer.blurred(mystery.path("poster_path").asString(""), hintProperties.posterWidth(level));
 	}
 
 	/** Films TMDB (pas de séries), les plus populaires d'abord, avec année et affiche pour départager les homonymes. */
@@ -76,7 +105,7 @@ public class DailyGameService {
 		boolean found = tmdbId == mysteryId;
 		int attempts = previous.size() + 1;
 		GuessResult result = new GuessResult(DailyMovieRef.of(guess), comparator.compare(guess, mystery), found);
-		return new GuessResponse(result, attempts, found ? GameStatus.WON : GameStatus.IN_PROGRESS,
+		return new GuessResponse(result, attempts, hints(date, attempts), found ? GameStatus.WON : GameStatus.IN_PROGRESS,
 				found ? ScoreCalculator.score(true, attempts) : null, found ? DailyMovieRef.of(mystery) : null);
 	}
 

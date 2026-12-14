@@ -63,6 +63,9 @@ class DailyGameApiIntegrationTest {
 	@MockitoBean
 	TmdbClient tmdbClient;
 
+	@MockitoBean
+	PosterBlurrer posterBlurrer;
+
 	private LocalDate today;
 
 	@BeforeEach
@@ -73,6 +76,7 @@ class DailyGameApiIntegrationTest {
 		ObjectNode mystery = ComparisonTestData.movie(MYSTERY_ID);
 		mystery.put("title", MYSTERY_TITLE);
 		mystery.put("poster_path", MYSTERY_POSTER);
+		mystery.put("tagline", MYSTERY_TITLE + " : la vérité est ailleurs");
 		((ObjectNode) mystery.get("credits")).set("cast", DailyTestData.JSON.readTree(
 				"[{\"id\":100,\"name\":\"Acteur A\"},{\"id\":555,\"name\":\"" + MYSTERY_ONLY_ACTOR + "\"}]"));
 		when(tmdbClient.movieWithCredits(anyLong()))
@@ -99,6 +103,80 @@ class DailyGameApiIntegrationTest {
 			.getResponse()
 			.getContentAsString();
 		assertNoLeak(body);
+	}
+
+	@Test
+	void hintsUnlockWithTheNumberOfGuessesWithoutRevealingTheMovie() throws Exception {
+		mockMvc.perform(get("/api/daily/today").param("attempts", "4"))
+			.andExpect(jsonPath("$.hints.tagline").doesNotExist())
+			.andExpect(jsonPath("$.hints.posterLevel").value(0))
+			.andExpect(jsonPath("$.hints.nextHintAt").value(5));
+		String body = mockMvc.perform(get("/api/daily/today").param("attempts", "5"))
+			.andExpect(jsonPath("$.hints.tagline").value("███ : la vérité est ailleurs"))
+			.andExpect(jsonPath("$.hints.posterLevel").value(0))
+			.andExpect(jsonPath("$.hints.nextHintAt").value(8))
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+		assertNoLeak(body);
+		mockMvc.perform(get("/api/daily/today").param("attempts", "12"))
+			.andExpect(jsonPath("$.hints.posterLevel").value(2))
+			.andExpect(jsonPath("$.hints.nextHintAt").doesNotExist());
+		mockMvc.perform(get("/api/daily/today").param("attempts", "-1")).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void eighthGuessUnlocksTheBlurredPoster() throws Exception {
+		String body = guess("today", "{\"tmdbId\":2,\"previousGuesses\":[3,4,5,6,7,8,9]}")
+			.andExpect(jsonPath("$.attempts").value(8))
+			.andExpect(jsonPath("$.hints.posterLevel").value(1))
+			.andExpect(jsonPath("$.hints.tagline").exists())
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+		assertNoLeak(body);
+	}
+
+	@Test
+	void blurredPosterIsServedAsAnImageOnceUnlocked() throws Exception {
+		byte[] png = { (byte) 0x89, 'P', 'N', 'G' };
+		when(posterBlurrer.blurred(MYSTERY_POSTER, 6)).thenReturn(png);
+		when(posterBlurrer.blurred(MYSTERY_POSTER, 16)).thenReturn(png);
+
+		var response = mockMvc.perform(get("/api/daily/today/hints/poster").param("level", "1").param("attempts", "8"))
+			.andExpect(status().isOk())
+			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+				.contentType(MediaType.IMAGE_PNG))
+			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().bytes(png))
+			.andReturn()
+			.getResponse();
+		assertThat(response.getHeader("Cache-Control")).contains("private");
+		for (String header : response.getHeaderNames()) {
+			assertNoLeak(String.join(",", response.getHeaders(header)));
+		}
+		mockMvc.perform(get("/api/daily/today/hints/poster").param("level", "2").param("attempts", "12"))
+			.andExpect(status().isOk());
+	}
+
+	@Test
+	void lockedPosterIsForbidden() throws Exception {
+		mockMvc.perform(get("/api/daily/today/hints/poster").param("level", "1").param("attempts", "7"))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error").value("HINT_LOCKED"));
+		mockMvc.perform(get("/api/daily/today/hints/poster").param("level", "2").param("attempts", "11"))
+			.andExpect(status().isForbidden());
+		mockMvc.perform(get("/api/daily/today/hints/poster").param("level", "3").param("attempts", "50"))
+			.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void posterOfAnotherDayNeedsAnAccount() throws Exception {
+		mockMvc.perform(get("/api/daily/" + today.minusDays(1) + "/hints/poster").param("level", "1")
+			.param("attempts", "8")).andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/daily/" + today.plusDays(1) + "/hints/poster").param("level", "1")
+			.param("attempts", "8")
+			.cookie(testAuth.sessionCookie(testAuth.createUser(Role.USER, AiAccess.NONE))))
+			.andExpect(status().isNotFound());
 	}
 
 	@Test
