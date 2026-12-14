@@ -25,6 +25,8 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
 
 	boolean existsByRole(Role role);
 
+	long countByRole(Role role);
+
 	// Charge l'admin décideur dans la même requête (pas de N+1 sur la liste admin).
 	@Override
 	@EntityGraph(attributePaths = "aiAccessDecidedBy")
