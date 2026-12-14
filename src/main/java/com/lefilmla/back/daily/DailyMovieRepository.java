@@ -26,5 +26,18 @@ public interface DailyMovieRepository extends JpaRepository<DailyMovie, LocalDat
 	int insertIfAbsent(@Param("date") LocalDate date, @Param("tmdbId") long tmdbId, @Param("source") String source,
 			@Param("now") Instant now, @Param("createdBy") UUID createdBy);
 
+	/** Film choisi par un admin : remplace le film déjà prévu à cette date, s'il y en a un. */
+	@Transactional
+	@Modifying
+	@Query(value = """
+			insert into daily_movie (game_date, tmdb_id, source, created_at, created_by)
+			values (:date, :tmdbId, 'ADMIN', :now, :createdBy)
+			on conflict (game_date) do update
+			set tmdb_id = excluded.tmdb_id, source = 'ADMIN', created_at = excluded.created_at,
+			    created_by = excluded.created_by
+			""", nativeQuery = true)
+	void force(@Param("date") LocalDate date, @Param("tmdbId") long tmdbId, @Param("now") Instant now,
+			@Param("createdBy") UUID createdBy);
+
 	List<DailyMovie> findByGameDateBetweenOrderByGameDate(LocalDate from, LocalDate to);
 }

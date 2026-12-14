@@ -1,6 +1,8 @@
 package com.lefilmla.back.daily;
 
 import com.lefilmla.back.client.TmdbClient;
+import com.lefilmla.back.exception.ConflictException;
+import com.lefilmla.back.exception.InvalidRequestException;
 import com.lefilmla.back.exception.TmdbNotFoundException;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -9,11 +11,13 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.UUID;
 import java.util.random.RandomGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Film du jour : lu dans {@code daily_movie}, ou tiré à la volée si la date n'a pas encore de film (job raté).
@@ -103,6 +107,33 @@ public class DailyMovieService {
 					tmdbId);
 		}
 		throw new DailyMovieUnavailableException("Aucun film du jour disponible pour le " + date);
+	}
+
+	/** Film imposé par un admin à une date future ; 400 s'il n'est pas jouable (pas d'affiche, de casting…). */
+	public void force(LocalDate date, long tmdbId, UUID admin) {
+		requireFuture(date);
+		if (!isEligible(tmdbId)) {
+			throw new InvalidRequestException(
+					"Film injouable : adulte, genre exclu, ou sans affiche, casting ou réalisateur sur TMDB");
+		}
+		movies.force(date, tmdbId, clock.instant(), admin);
+		log.info("Film du jour : {} imposé pour le {} par l'admin {}", tmdbId, date, admin);
+	}
+
+	/** Rend une date future au tirage automatique : le film prévu est retiré et un autre est tiré aussitôt. */
+	@Transactional
+	public DailyMovie resetToAuto(LocalDate date) {
+		requireFuture(date);
+		movies.deleteById(date);
+		movies.flush();
+		return draw(date);
+	}
+
+	/** Aujourd'hui et les jours passés sont figés : des joueurs ont déjà comparé leurs essais à ce film. */
+	private void requireFuture(LocalDate date) {
+		if (!date.isAfter(calendar.today())) {
+			throw new ConflictException("DATE_LOCKED", "Le film d'aujourd'hui ou d'un jour passé ne peut plus changer");
+		}
 	}
 
 	private boolean isEligible(long tmdbId) {
