@@ -151,7 +151,32 @@ Un VPS (Hetzner, Arm, 4 Go) piloté par [Dokploy](https://dokploy.com), qui dép
 3. Onglet **Domains** : service `front`, port 80, HTTPS Let's Encrypt, puis redéployer (les labels Traefik sont posés au déploiement).
 4. Webhook de déploiement (onglet Deployments) ajouté aux deux dépôts GitHub (back et front), événement push : tout push sur `main` redéploie.
 
-Pas de sauvegarde de la base : choix assumé pour un projet de démo, une base perdue repart vide au redéploiement.
+### Sauvegardes
+
+Le service `backup` (`backup/`, image `postgres:18-alpine` + rclone) fait un `pg_dump` (format custom, compressé) chaque nuit à 3 h 30, heure de Paris, vérifie qu'il se relit (`pg_restore --list`), l'envoie vers un stockage S3 puis supprime les dumps de plus de 30 jours. Un dump logique plutôt qu'une copie du volume : la copie à chaud des fichiers d'un Postgres en marche peut être incohérente.
+
+Variables (onglet **Environment** de Dokploy) :
+
+| Variable | Rôle | Défaut |
+| --- | --- | --- |
+| `S3_ENDPOINT` | URL S3 du fournisseur (`https://…`) | obligatoire |
+| `S3_REGION` | Région (`auto` convient à la plupart) | `auto` |
+| `S3_BUCKET` | Bucket, à créer à l'avance | obligatoire |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Clé limitée à ce bucket (lecture, écriture, suppression) | obligatoires |
+| `S3_PREFIX` | Dossier dans le bucket | `le-film-la` |
+| `BACKUP_CRON` | Planification (cron à 5 champs) | `30 3 * * *` |
+| `BACKUP_RETENTION_DAYS` | Durée de conservation | `30` |
+| `BACKUP_PING_URL` | URL de surveillance (healthchecks.io…) appelée après chaque sauvegarde, `…/fail` en cas d'échec | aucune |
+
+Sans les variables S3, le service démarre mais chaque sauvegarde échoue en le disant dans ses logs (et pingue `…/fail`).
+
+Depuis le terminal du service `backup` dans Dokploy (ou `docker compose exec backup …` sur le VPS) :
+
+- `backup.sh` : sauvegarde immédiate
+- `restore.sh` : liste les dumps
+- `restore.sh latest` ou `restore.sh <fichier>` : **remplace** le contenu de la base par ce dump (une seule transaction : en cas d'erreur, rien n'est changé). Arrêter le service `back` avant, le relancer après.
+
+Pour vérifier une restauration sans toucher à la prod : `PGDATABASE=restore_test restore.sh latest` dans une base créée pour l'occasion (`createdb restore_test`, puis `dropdb restore_test`).
 
 ---
 
