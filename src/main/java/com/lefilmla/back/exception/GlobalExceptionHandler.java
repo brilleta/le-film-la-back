@@ -1,5 +1,6 @@
 package com.lefilmla.back.exception;
 
+import com.lefilmla.back.daily.DailyMovieUnavailableException;
 import com.lefilmla.back.dto.ErrorResponse;
 import com.lefilmla.back.stats.StatsUnavailableException;
 import org.slf4j.Logger;
@@ -40,6 +41,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(ForbiddenException.class)
 	ResponseEntity<ErrorResponse> handleForbidden(ForbiddenException ex) {
 		return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ErrorResponse(ex.code(), ex.getMessage()));
+	}
+
+	@ExceptionHandler(NotFoundException.class)
+	ResponseEntity<ErrorResponse> handleNotFound(NotFoundException ex) {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse("NOT_FOUND", ex.getMessage()));
 	}
 
 	@ExceptionHandler(UserNotFoundException.class)
@@ -86,6 +92,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	ResponseEntity<ErrorResponse> handleStatsUnavailable(StatsUnavailableException ex) {
 		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
 			.body(new ErrorResponse("STATS_UNAVAILABLE", ex.getMessage()));
+	}
+
+	@ExceptionHandler(DailyMovieUnavailableException.class)
+	ResponseEntity<ErrorResponse> handleDailyMovieUnavailable(DailyMovieUnavailableException ex) {
+		log.error("Film du jour indisponible : {}", ex.getMessage());
+		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+			.body(new ErrorResponse("DAILY_UNAVAILABLE", "Le film du jour n'est pas encore prêt, réessayez plus tard"));
 	}
 
 	@ExceptionHandler(Exception.class)

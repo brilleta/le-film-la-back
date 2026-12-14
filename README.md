@@ -9,6 +9,7 @@ API Spring Boot de l'application de recherche de films et de séries. Le front R
 - Recherche classique et tendances via TMDB
 - Recherche IA : une description approximative, Claude propose des candidats, chacun est vérifié sur TMDB avant d'être renvoyé
 - Comptes utilisateurs (JWT en cookie httpOnly, CSRF en mode SPA), accès à la recherche IA accordé par un administrateur
+- Jeu « Le film du jour » : un film mystère par jour (minuit à Paris), essais illimités comparés sur 13 critères, indices par paliers (slogan masqué, affiche floutée côté serveur), parties anonymes ou enregistrées pour les connectés (série, stats, archives), statistiques globales du jour via Kafka, programme modifiable par les admins
 - Événements Kafka : les transitions d'accès IA sont publiées sur un topic pour alimenter un historique et des tableaux de bord
 
 ## Stack
@@ -52,10 +53,12 @@ Pour tout lancer en conteneurs, back compris : `docker compose up --build`.
 |---|---|---|
 | `ai-access.events` | Transitions d'accès à la recherche IA (demande, grant, reject, revoke) | id utilisateur |
 | `ai-access.events.DLT` | Messages que le consommateur n'a pas pu traiter, avec la cause en headers | idem |
+| `daily-game.events` | Fins de partie du film du jour (date, trouvé, essais, score ; ni joueur ni film) | date de jeu |
+| `daily-game.events.DLT` | Messages invalides du topic précédent | idem |
 
 Les événements passent par un **outbox transactionnel** : écrits dans la table `outbox_events` dans la même transaction que la donnée métier, puis relayés vers Kafka juste après le commit et par un balayage périodique. Un broker indisponible ne fait perdre aucun événement, il retarde seulement leur publication. Livraison au moins une fois : les consommateurs dédoublonnent sur l'`event-id` porté en header.
 
-Côté consommation, le back lui-même écoute `ai-access.events` et construit l'**historique des accès IA** (`ai_access_history`), exposé aux admins. L'insertion est idempotente (`INSERT … ON CONFLICT DO NOTHING` sur l'identifiant d'événement), les erreurs transitoires sont réessayées, et un message illisible part en Dead Letter Topic sans bloquer la partition.
+Côté consommation, le back lui-même écoute `ai-access.events` et construit l'**historique des accès IA** (`ai_access_history`), exposé aux admins, et écoute `daily-game.events` pour tenir les **statistiques globales du jour** (`daily_game_stats`, en base plutôt qu'en state store Kafka Streams pour survivre aux redéploiements). L'insertion est idempotente (`INSERT … ON CONFLICT DO NOTHING` sur l'identifiant d'événement), les erreurs transitoires sont réessayées, et un message illisible part en Dead Letter Topic sans bloquer la partition.
 
 ## Observabilité
 
@@ -135,6 +138,9 @@ Voir le contrat détaillé dans `CLAUDE.md`. En résumé :
 - `POST /api/auth/register|login|logout`, `GET /api/auth/me`
 - `POST /api/ai/access-request`
 - `GET /api/admin/users`, `POST /api/admin/users/{id}/ai-access/grant|reject|revoke`, `GET /api/admin/users/{id}/ai-access/history` (rôle ADMIN)
+- Film du jour : `GET /api/daily/search?q=`, `GET /api/daily/{today|date}`, `POST /api/daily/{date}/guesses|give-up|import`, `GET /api/daily/{date}/hints/poster`, `GET /api/daily/{date}/stats`, `GET /api/daily/me/stats|games` ; admin : `GET /api/admin/daily`, `PUT|DELETE /api/admin/daily/{date}`
+
+Le premier jour du jeu est fixé par `daily.first-game-date` (`application.properties`) : le jeu n°1 est ce jour-là. Au premier démarrage, le back remplit la liste des candidats depuis TMDB (quelques dizaines de requêtes) et tire les films des 7 prochains jours.
 
 ## Déploiement
 

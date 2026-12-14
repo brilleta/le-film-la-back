@@ -5,6 +5,7 @@ import com.lefilmla.back.config.TmdbProperties;
 import com.lefilmla.back.dto.TitleType;
 import com.lefilmla.back.exception.TmdbNotFoundException;
 import com.lefilmla.back.exception.UpstreamException;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import org.springframework.cache.annotation.Cacheable;
@@ -54,6 +55,33 @@ public class TmdbClient {
 	public String personBiography(long id, String otherLanguage) {
 		return get(uri -> uri.path("/person/{id}").queryParam("language", otherLanguage).build(id)).path("biography")
 			.asString("");
+	}
+
+	/** Recherche de films seulement (pas de séries ni de personnes), pour l'autocomplétion du jeu. */
+	public JsonNode searchMovies(String query) {
+		return get(uri -> uri.path("/search/movie")
+			.queryParam("language", language)
+			.queryParam("include_adult", false)
+			.queryParam("query", "{query}")
+			.build(query));
+	}
+
+	/** Détails d'un film avec son équipe et son casting, pour le jeu « Le film du jour » ; mis en cache. */
+	@Cacheable(cacheNames = CacheConfig.TMDB, key = "'daily-movie:' + #id")
+	public JsonNode movieWithCredits(long id) {
+		return get(uri -> uri.path("/movie/{id}")
+			.queryParam("language", language)
+			.queryParam("append_to_response", "credits")
+			.build(id));
+	}
+
+	/** Une page de {@code /discover/movie} ; les valeurs des filtres sont fixées par le back, jamais par l'utilisateur. */
+	public JsonNode discoverMovies(Map<String, String> filters, int page) {
+		return get(uri -> {
+			uri.path("/discover/movie").queryParam("language", language).queryParam("page", page);
+			filters.forEach(uri::queryParam);
+			return uri.build();
+		});
 	}
 
 	public JsonNode trending() {

@@ -12,6 +12,8 @@ import com.lefilmla.back.dto.TitleType;
 import com.lefilmla.back.exception.TmdbNotFoundException;
 import com.lefilmla.back.exception.UpstreamException;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -52,6 +54,37 @@ class TmdbClientTest {
 			.andRespond(withSuccess("{\"id\":42}", MediaType.APPLICATION_JSON));
 
 		assertThat(client.details(TitleType.TV, 42).path("id").asInt()).isEqualTo(42);
+		server.verify();
+	}
+
+	@Test
+	void searchMoviesExcludesAdultMoviesAndEncodesQuery() {
+		server.expect(requestTo("https://tmdb.test/3/search/movie?language=fr-FR&include_adult=false&query=am%C3%A9lie%20%26%20co"))
+			.andRespond(withSuccess("{\"results\":[]}", MediaType.APPLICATION_JSON));
+
+		assertThat(client.searchMovies("amélie & co").path("results")).isEmpty();
+		server.verify();
+	}
+
+	@Test
+	void movieWithCreditsAppendsCreditsOnly() {
+		server.expect(requestTo("https://tmdb.test/3/movie/603?language=fr-FR&append_to_response=credits"))
+			.andRespond(withSuccess("{\"id\":603}", MediaType.APPLICATION_JSON));
+
+		assertThat(client.movieWithCredits(603).path("id").asInt()).isEqualTo(603);
+		server.verify();
+	}
+
+	@Test
+	void discoverMoviesSendsPageAndFiltersInOrder() {
+		server.expect(requestTo(
+				"https://tmdb.test/3/discover/movie?language=fr-FR&page=2&without_genres=99%7C10770&vote_count.gte=5000"))
+			.andRespond(withSuccess("{\"results\":[]}", MediaType.APPLICATION_JSON));
+
+		Map<String, String> filters = new LinkedHashMap<>();
+		filters.put("without_genres", "99|10770");
+		filters.put("vote_count.gte", "5000");
+		assertThat(client.discoverMovies(filters, 2).path("results")).isEmpty();
 		server.verify();
 	}
 

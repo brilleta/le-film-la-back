@@ -16,12 +16,20 @@ public class WebConfig implements WebMvcConfigurer {
 
 	private final RateLimitInterceptor authRateLimit;
 
+	private final RateLimitInterceptor dailyGuessRateLimit;
+
+	private final RateLimitInterceptor dailySearchRateLimit;
+
 	public WebConfig(RateLimitProperties properties, AiAccessInterceptor aiAccessInterceptor) {
 		this.aiAccessInterceptor = aiAccessInterceptor;
 		this.aiRateLimit = new RateLimitInterceptor(properties.ai(), "Trop de recherches, réessayez dans un instant",
 				RateLimitInterceptor.BY_USER);
 		this.authRateLimit = new RateLimitInterceptor(properties.auth(), "Trop de tentatives, réessayez dans un instant",
 				RateLimitInterceptor.BY_IP);
+		this.dailyGuessRateLimit = new RateLimitInterceptor(properties.dailyGuess(),
+				"Trop d'essais, réessayez dans un instant", RateLimitInterceptor.BY_USER);
+		this.dailySearchRateLimit = new RateLimitInterceptor(properties.dailySearch(),
+				"Trop de recherches, réessayez dans un instant", RateLimitInterceptor.BY_USER);
 	}
 
 	@Override
@@ -30,5 +38,8 @@ public class WebConfig implements WebMvcConfigurer {
 		registry.addInterceptor(aiAccessInterceptor).addPathPatterns("/api/ai/search");
 		registry.addInterceptor(aiRateLimit).addPathPatterns("/api/ai/search");
 		registry.addInterceptor(authRateLimit).addPathPatterns("/api/auth/login", "/api/auth/register");
+		registry.addInterceptor(dailyGuessRateLimit).addPathPatterns("/api/daily/*/guesses", "/api/daily/*/give-up",
+				"/api/daily/*/import");
+		registry.addInterceptor(dailySearchRateLimit).addPathPatterns("/api/daily/search");
 	}
 }
