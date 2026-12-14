@@ -57,6 +57,15 @@ public class TmdbClient {
 			.asString("");
 	}
 
+	/** Recherche de films seulement (pas de séries ni de personnes), pour l'autocomplétion du jeu. */
+	public JsonNode searchMovies(String query) {
+		return get(uri -> uri.path("/search/movie")
+			.queryParam("language", language)
+			.queryParam("include_adult", false)
+			.queryParam("query", "{query}")
+			.build(query));
+	}
+
 	/** Détails d'un film avec son équipe et son casting, pour le jeu « Le film du jour » ; mis en cache. */
 	@Cacheable(cacheNames = CacheConfig.TMDB, key = "'daily-movie:' + #id")
 	public JsonNode movieWithCredits(long id) {

@@ -55,6 +55,9 @@ public class SecurityConfig {
 				.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
 				.requestMatchers("/api/movies/**", "/api/people/**", "/api/trending", "/api/auth/**", "/actuator/health", "/error")
 				.permitAll()
+				// Jeu du film du jour : public pour aujourd'hui ; archives et dates futures filtrées par DailyDates
+				.requestMatchers("/api/daily/me/**").authenticated()
+				.requestMatchers("/api/daily/**").permitAll()
 				.requestMatchers("/api/admin/**").hasRole("ADMIN")
 				.anyRequest().authenticated())
 			.exceptionHandling(exceptions -> exceptions
