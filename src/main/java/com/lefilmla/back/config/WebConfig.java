@@ -38,7 +38,8 @@ public class WebConfig implements WebMvcConfigurer {
 		registry.addInterceptor(aiAccessInterceptor).addPathPatterns("/api/ai/search");
 		registry.addInterceptor(aiRateLimit).addPathPatterns("/api/ai/search");
 		registry.addInterceptor(authRateLimit).addPathPatterns("/api/auth/login", "/api/auth/register");
-		registry.addInterceptor(dailyGuessRateLimit).addPathPatterns("/api/daily/*/guesses", "/api/daily/*/give-up");
+		registry.addInterceptor(dailyGuessRateLimit).addPathPatterns("/api/daily/*/guesses", "/api/daily/*/give-up",
+				"/api/daily/*/import");
 		registry.addInterceptor(dailySearchRateLimit).addPathPatterns("/api/daily/search");
 	}
 }

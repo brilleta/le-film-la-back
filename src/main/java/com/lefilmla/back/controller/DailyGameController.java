@@ -4,9 +4,14 @@ import com.lefilmla.back.daily.DailyDates;
 import com.lefilmla.back.daily.DailyGameInfo;
 import com.lefilmla.back.daily.DailyGameService;
 import com.lefilmla.back.daily.DailyMovieRef;
+import com.lefilmla.back.daily.GameState;
 import com.lefilmla.back.daily.GiveUpResponse;
 import com.lefilmla.back.daily.GuessRequest;
 import com.lefilmla.back.daily.GuessResponse;
+import com.lefilmla.back.daily.ImportRequest;
+import com.lefilmla.back.daily.PlayerStats;
+import com.lefilmla.back.daily.PlayerStatsService;
+import com.lefilmla.back.exception.UnauthenticatedException;
 import com.lefilmla.back.security.AuthenticatedUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -36,9 +41,12 @@ public class DailyGameController {
 
 	private final DailyDates dates;
 
-	public DailyGameController(DailyGameService service, DailyDates dates) {
+	private final PlayerStatsService playerStats;
+
+	public DailyGameController(DailyGameService service, DailyDates dates, PlayerStatsService playerStats) {
 		this.service = service;
 		this.dates = dates;
+		this.playerStats = playerStats;
 	}
 
 	@GetMapping("/search")
@@ -50,14 +58,14 @@ public class DailyGameController {
 	@GetMapping("/{date}")
 	DailyGameInfo info(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable String date,
 			@RequestParam(defaultValue = "0") @Min(0) @Max(MAX_ATTEMPTS) int attempts) {
-		return service.info(dates.resolve(date, user), attempts);
+		return service.info(dates.resolve(date, user), user, attempts);
 	}
 
 	/** Affiche floutée (PNG) ; mise en cache par le navigateur seulement, le temps de la journée. */
 	@GetMapping(value = "/{date}/hints/poster", produces = MediaType.IMAGE_PNG_VALUE)
 	ResponseEntity<byte[]> poster(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable String date,
 			@RequestParam int level, @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_ATTEMPTS) int attempts) {
-		byte[] png = service.poster(dates.resolve(date, user), level, attempts);
+		byte[] png = service.poster(dates.resolve(date, user), user, level, attempts);
 		return ResponseEntity.ok()
 			.cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())
 			.contentType(MediaType.IMAGE_PNG)
@@ -67,11 +75,26 @@ public class DailyGameController {
 	@PostMapping("/{date}/guesses")
 	GuessResponse guess(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable String date,
 			@Valid @RequestBody GuessRequest request) {
-		return service.guess(dates.resolve(date, user), request);
+		return service.guess(dates.resolve(date, user), user, request);
 	}
 
 	@PostMapping("/{date}/give-up")
 	GiveUpResponse giveUp(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable String date) {
-		return service.giveUp(dates.resolve(date, user));
+		return service.giveUp(dates.resolve(date, user), user);
+	}
+
+	/** Rattache la partie anonyme du jour au compte (proposé à la connexion). */
+	@PostMapping("/{date}/import")
+	GameState importGame(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable String date,
+			@Valid @RequestBody ImportRequest request) {
+		if (user == null) {
+			throw new UnauthenticatedException();
+		}
+		return service.importGame(dates.resolve(date, user), user, request);
+	}
+
+	@GetMapping("/me/stats")
+	PlayerStats myStats(@AuthenticationPrincipal AuthenticatedUser user) {
+		return playerStats.stats(user.id());
 	}
 }
