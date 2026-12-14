@@ -1,5 +1,6 @@
 package com.lefilmla.back.controller;
 
+import com.lefilmla.back.daily.ArchivePage;
 import com.lefilmla.back.daily.DailyDates;
 import com.lefilmla.back.daily.DailyGameInfo;
 import com.lefilmla.back.daily.DailyGameService;
@@ -10,6 +11,7 @@ import com.lefilmla.back.daily.GiveUpResponse;
 import com.lefilmla.back.daily.GuessRequest;
 import com.lefilmla.back.daily.GuessResponse;
 import com.lefilmla.back.daily.ImportRequest;
+import com.lefilmla.back.daily.PlayerArchiveService;
 import com.lefilmla.back.daily.PlayerStats;
 import com.lefilmla.back.daily.PlayerStatsService;
 import com.lefilmla.back.exception.UnauthenticatedException;
@@ -18,7 +20,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.List;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -44,10 +48,14 @@ public class DailyGameController {
 
 	private final PlayerStatsService playerStats;
 
-	public DailyGameController(DailyGameService service, DailyDates dates, PlayerStatsService playerStats) {
+	private final PlayerArchiveService archives;
+
+	public DailyGameController(DailyGameService service, DailyDates dates, PlayerStatsService playerStats,
+			PlayerArchiveService archives) {
 		this.service = service;
 		this.dates = dates;
 		this.playerStats = playerStats;
+		this.archives = archives;
 	}
 
 	@GetMapping("/search")
@@ -99,6 +107,14 @@ public class DailyGameController {
 			throw new UnauthenticatedException();
 		}
 		return service.importGame(dates.resolve(date, user), user, request);
+	}
+
+	/** Jours de jeu passés et état de ses parties, du plus récent au plus ancien. */
+	@GetMapping("/me/games")
+	ArchivePage myGames(@AuthenticationPrincipal AuthenticatedUser user,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+		return archives.days(user.id(), from, to);
 	}
 
 	@GetMapping("/me/stats")

@@ -23,6 +23,10 @@ public class DailyCalendar {
 	}
 
 	/** Numéro affiché (« Le film du jour #N ») : 1 pour {@code daily.first-game-date}. */
+	public LocalDate firstGameDate() {
+		return properties.firstGameDate();
+	}
+
 	public int gameNumber(LocalDate date) {
 		return Math.toIntExact(ChronoUnit.DAYS.between(properties.firstGameDate(), date) + 1);
 	}

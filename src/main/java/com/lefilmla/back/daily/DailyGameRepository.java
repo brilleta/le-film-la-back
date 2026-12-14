@@ -33,5 +33,7 @@ public interface DailyGameRepository extends JpaRepository<DailyGame, UUID> {
 			@Param("now") Instant now);
 
 	/** Parties terminées le jour même (hors archives), dans l'ordre des jours : base des statistiques du joueur. */
+	List<DailyGame> findByUserIdAndGameDateBetween(UUID userId, LocalDate from, LocalDate to);
+
 	List<DailyGame> findByUserIdAndArchiveFalseAndStatusNotOrderByGameDate(UUID userId, GameStatus status);
 }
