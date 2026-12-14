@@ -1,6 +1,7 @@
 package com.lefilmla.back.daily;
 
 import com.lefilmla.back.client.TmdbClient;
+import com.lefilmla.back.events.daily.DailyGameEventPublisher;
 import com.lefilmla.back.exception.ConflictException;
 import com.lefilmla.back.exception.ForbiddenException;
 import com.lefilmla.back.exception.InvalidRequestException;
@@ -44,8 +45,13 @@ public class DailyGameService {
 
 	private final DailyGameStore store;
 
+	private final DailyGameEventPublisher events;
+
+	private final DailyGlobalStatsService globalStats;
+
 	public DailyGameService(DailyMovieService dailyMovies, TmdbClient tmdbClient, MovieComparator comparator,
-			DailyCalendar calendar, HintProperties hintProperties, PosterBlurrer posterBlurrer, DailyGameStore store) {
+			DailyCalendar calendar, HintProperties hintProperties, PosterBlurrer posterBlurrer, DailyGameStore store,
+			DailyGameEventPublisher events, DailyGlobalStatsService globalStats) {
 		this.dailyMovies = dailyMovies;
 		this.tmdbClient = tmdbClient;
 		this.comparator = comparator;
@@ -53,6 +59,8 @@ public class DailyGameService {
 		this.hintProperties = hintProperties;
 		this.posterBlurrer = posterBlurrer;
 		this.store = store;
+		this.events = events;
+		this.globalStats = globalStats;
 	}
 
 	/** {@code attempts} : essais déjà faits selon le client, utilisé seulement pour un anonyme ({@code user} null). */
@@ -98,6 +106,9 @@ public class DailyGameService {
 		}
 		GuessResult result = compare(tmdbId, mystery);
 		int attempts = previous.size() + 1;
+		if (result.found()) {
+			events.finished(date, true, attempts, ScoreCalculator.score(true, attempts), false);
+		}
 		return response(date, result, attempts, result.found() ? GameStatus.WON : GameStatus.IN_PROGRESS,
 				result.found() ? ScoreCalculator.score(true, attempts) : null, mystery);
 	}
@@ -122,9 +133,13 @@ public class DailyGameService {
 				won ? DailyMovieRef.of(mystery) : null);
 	}
 
-	public GiveUpResponse giveUp(LocalDate date, AuthenticatedUser user) {
+	/** {@code attempts} : essais faits selon le client, pour l'événement d'un anonyme (connecté : ceux en base). */
+	public GiveUpResponse giveUp(LocalDate date, AuthenticatedUser user, int attempts) {
 		if (user != null) {
 			store.giveUp(user.id(), date, isArchive(date));
+		}
+		else {
+			events.finished(date, false, attempts, ScoreCalculator.score(false, attempts), false);
 		}
 		return new GiveUpResponse(GameStatus.GAVE_UP, ScoreCalculator.score(false, 0), DailyMovieRef.of(mystery(date)));
 	}
@@ -150,6 +165,17 @@ public class DailyGameService {
 			}
 		}
 		return state(store.importGame(user.id(), date, guesses, request.gaveUp()));
+	}
+
+	/**
+	 * Statistiques globales du jour. Un connecté ne les voit qu'une fois sa partie de ce jour terminée (403
+	 * {@code GAME_NOT_FINISHED}) ; pour un anonyme, la page attend la fin de sa partie (aucun film n'y figure).
+	 */
+	public DailyGlobalStats globalStats(LocalDate date, AuthenticatedUser user) {
+		if (user != null && !store.find(user.id(), date).map(DailyGame::isFinished).orElse(false)) {
+			throw new ForbiddenException("GAME_NOT_FINISHED", "Termine la partie pour voir les statistiques du jour");
+		}
+		return globalStats.stats(date);
 	}
 
 	/** Indices débloqués après {@code attempts} essais ; le slogan n'est calculé (appel TMDB) qu'une fois débloqué. */

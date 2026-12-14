@@ -1,5 +1,6 @@
 package com.lefilmla.back.daily;
 
+import com.lefilmla.back.events.daily.DailyGameEventPublisher;
 import com.lefilmla.back.exception.ConflictException;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -28,10 +29,14 @@ public class DailyGameStore {
 
 	private final Clock clock;
 
-	public DailyGameStore(DailyGameRepository repository, JsonMapper jsonMapper, Clock clock) {
+	private final DailyGameEventPublisher events;
+
+	public DailyGameStore(DailyGameRepository repository, JsonMapper jsonMapper, Clock clock,
+			DailyGameEventPublisher events) {
 		this.repository = repository;
 		this.jsonMapper = jsonMapper;
 		this.clock = clock;
+		this.events = events;
 	}
 
 	@Transactional(readOnly = true)
@@ -59,6 +64,9 @@ public class DailyGameStore {
 		int attempts = guesses.size();
 		game.recordGuess(jsonMapper.writeValueAsString(guesses), attempts,
 				guess.found() ? ScoreCalculator.score(true, attempts) : null, clock.instant());
+		if (guess.found()) {
+			published(game);
+		}
 		return game;
 	}
 
@@ -69,10 +77,15 @@ public class DailyGameStore {
 			throw gameFinished();
 		}
 		game.finish(GameStatus.GAVE_UP, ScoreCalculator.score(false, game.getAttempts()), clock.instant());
+		published(game);
 		return game;
 	}
 
-	/** Enregistre une partie anonyme recalculée ; 409 {@code GAME_EXISTS} si le compte a déjà une partie ce jour-là. */
+	/**
+	 * Enregistre une partie anonyme recalculée ; 409 {@code GAME_EXISTS} si le compte a déjà une partie ce jour-là.
+	 * Ne publie rien : une partie anonyme déjà terminée a été comptée à sa fin, une partie en cours le sera à la
+	 * sienne.
+	 */
 	@Transactional
 	public DailyGame importGame(UUID userId, LocalDate date, List<GuessResult> guesses, boolean gaveUp) {
 		int created = repository.insertIfAbsent(userId, date, jsonMapper.writeValueAsString(guesses), guesses.size(),
@@ -89,6 +102,14 @@ public class DailyGameStore {
 			game.finish(GameStatus.GAVE_UP, 0, clock.instant());
 		}
 		return game;
+	}
+
+	/** Fin de partie comptée dans les statistiques globales, sauf en archive ; dans la transaction de la partie. */
+	private void published(DailyGame game) {
+		if (!game.isArchive()) {
+			events.finished(game.getGameDate(), game.getStatus() == GameStatus.WON, game.getAttempts(),
+					game.getScore(), true);
+		}
 	}
 
 	private DailyGame lockOrCreate(UUID userId, LocalDate date, boolean archive) {

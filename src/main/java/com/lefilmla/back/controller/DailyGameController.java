@@ -3,6 +3,7 @@ package com.lefilmla.back.controller;
 import com.lefilmla.back.daily.DailyDates;
 import com.lefilmla.back.daily.DailyGameInfo;
 import com.lefilmla.back.daily.DailyGameService;
+import com.lefilmla.back.daily.DailyGlobalStats;
 import com.lefilmla.back.daily.DailyMovieRef;
 import com.lefilmla.back.daily.GameState;
 import com.lefilmla.back.daily.GiveUpResponse;
@@ -79,8 +80,15 @@ public class DailyGameController {
 	}
 
 	@PostMapping("/{date}/give-up")
-	GiveUpResponse giveUp(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable String date) {
-		return service.giveUp(dates.resolve(date, user), user);
+	GiveUpResponse giveUp(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable String date,
+			@RequestParam(defaultValue = "0") @Min(0) @Max(10_000) int attempts) {
+		return service.giveUp(dates.resolve(date, user), user, attempts);
+	}
+
+	/** Statistiques globales du jour, une fois la partie terminée. */
+	@GetMapping("/{date}/stats")
+	DailyGlobalStats globalStats(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable String date) {
+		return service.globalStats(dates.resolve(date, user), user);
 	}
 
 	/** Rattache la partie anonyme du jour au compte (proposé à la connexion). */
