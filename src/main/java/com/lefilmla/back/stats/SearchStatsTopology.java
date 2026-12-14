@@ -25,7 +25,8 @@ import tools.jackson.databind.json.JsonMapper;
  * fenêtres d'une minute. La vue « N dernières minutes » est recomposée à la lecture (voir {@link SearchStatsService}).
  * <ul>
  * <li>{@code groupByKey} sur la clé d'origine : aucun topic de repartition.</li>
- * <li>State store en mémoire sans changelog : aucun topic interne (héritage du plan Aiven, limité en topics), pas de RocksDB
+ * <li>State store en mémoire sans changelog : aucun topic interne (choix fait du temps d'Aiven, limité en topics ; le Kafka du VPS n'a plus
+ * cette limite), pas de RocksDB
  * (bibliothèque native incompatible avec l'image alpine). Contrepartie assumée : les stats repartent de zéro à
  * chaque redémarrage.</li>
  * </ul>
