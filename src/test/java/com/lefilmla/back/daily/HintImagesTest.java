@@ -18,7 +18,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.client.match.MockRestRequestMatchers;
 import org.springframework.web.client.RestClient;
 
-class PosterBlurrerTest {
+class HintImagesTest {
 
 	/** Affiche 92×138 : moitié haute blanche, moitié basse noire, avec un détail rouge d'un pixel. */
 	private static byte[] poster(String format) throws IOException {
@@ -37,7 +37,7 @@ class PosterBlurrerTest {
 
 	@Test
 	void jpegPosterIsShrunkToATinyPngKeepingItsShape() throws IOException {
-		BufferedImage tiny = ImageIO.read(new ByteArrayInputStream(PosterBlurrer.shrink(poster("jpg"), 6)));
+		BufferedImage tiny = ImageIO.read(new ByteArrayInputStream(HintImages.shrink(poster("jpg"), 6)));
 
 		assertThat(tiny.getWidth()).isEqualTo(6);
 		assertThat(tiny.getHeight()).isEqualTo(9);
@@ -50,7 +50,7 @@ class PosterBlurrerTest {
 
 	@Test
 	void sharperLevelIsWider() throws IOException {
-		BufferedImage tiny = ImageIO.read(new ByteArrayInputStream(PosterBlurrer.shrink(poster("png"), 16)));
+		BufferedImage tiny = ImageIO.read(new ByteArrayInputStream(HintImages.shrink(poster("png"), 16)));
 
 		assertThat(tiny.getWidth()).isEqualTo(16);
 		assertThat(tiny.getHeight()).isEqualTo(24);
@@ -60,14 +60,25 @@ class PosterBlurrerTest {
 	void posterIsDownloadedFromTmdbImagesWithoutTheApiToken() throws IOException {
 		RestClient.Builder builder = RestClient.builder();
 		MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-		PosterBlurrer blurrer = new PosterBlurrer(builder, HintPropertiesTest.HINTS);
+		HintImages images = new HintImages(builder);
 		server.expect(requestTo("https://img.test/w92/abc.jpg"))
 			.andExpect(MockRestRequestMatchers.headerDoesNotExist(HttpHeaders.AUTHORIZATION))
 			.andRespond(withSuccess(poster("jpg"), MediaType.IMAGE_JPEG));
 
-		byte[] png = blurrer.blurred("/abc.jpg", 6);
+		byte[] png = images.shrunk("https://img.test/w92/abc.jpg", 6);
 
 		assertThat(ImageIO.read(new ByteArrayInputStream(png)).getWidth()).isEqualTo(6);
 		server.verify();
+	}
+
+	@Test
+	void stillIsCroppedToItsCentreWithoutBlur() throws IOException {
+		BufferedImage still = ImageIO.read(new ByteArrayInputStream(HintImages.crop(poster("png"))));
+
+		assertThat(still.getWidth()).isEqualTo(37);
+		assertThat(still.getHeight()).isEqualTo(76);
+		// le haut du détail est blanc, le bas noir : rien n'est moyenné
+		assertThat(new Color(still.getRGB(0, 0)).getGreen()).isGreaterThan(240);
+		assertThat(new Color(still.getRGB(0, 75)).getGreen()).isLessThan(15);
 	}
 }

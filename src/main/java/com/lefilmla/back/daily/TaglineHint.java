@@ -1,5 +1,6 @@
 package com.lefilmla.back.daily;
 
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -79,6 +80,15 @@ public final class TaglineHint {
 				names.add(member.path("name").asString(""));
 			}
 		}
+		return terms(names);
+	}
+
+	/** Titre et titre original, entiers et mot par mot (pour masquer le titre dans les noms de personnages). */
+	static Set<String> titleTerms(JsonNode movie) {
+		return terms(List.of(movie.path("title").asString(""), movie.path("original_title").asString("")));
+	}
+
+	private static Set<String> terms(Collection<String> names) {
 		Set<String> terms = new LinkedHashSet<>();
 		for (String name : names) {
 			if (name.isBlank()) {

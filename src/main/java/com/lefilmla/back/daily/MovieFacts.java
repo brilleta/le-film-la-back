@@ -15,8 +15,15 @@ public record MovieFacts(long id, String title, Integer year, String posterPath,
 		Double rating, Long revenue, List<Named> composers, List<Named> writers, List<Named> studios,
 		Named collection) {
 
-	/** Élément comparé par identité ({@code key} : id TMDB ou code ISO) et affiché par son libellé. */
-	public record Named(String key, String label) {
+	/**
+	 * Élément comparé par identité ({@code key} : id TMDB ou code ISO) et affiché par son libellé. {@code image} :
+	 * chemin TMDB de la photo d'une personne (acteur, équipe), null sinon ou si TMDB n'en a pas.
+	 */
+	public record Named(String key, String label, String image) {
+
+		public Named(String key, String label) {
+			this(key, label, null);
+		}
 	}
 
 	public static MovieFacts from(JsonNode movie, int castSize) {
@@ -26,7 +33,7 @@ public record MovieFacts(long id, String title, Integer year, String posterPath,
 				year(movie.path("release_date").asString("")), text(movie.path("poster_path")),
 				named(movie.path("genres"), "id", "name", Integer.MAX_VALUE),
 				crew(credits, "job", "Director"),
-				named(credits.path("cast"), "id", "name", castSize),
+				people(credits.path("cast"), castSize),
 				named(movie.path("production_countries"), "iso_3166_1", "iso_3166_1", Integer.MAX_VALUE),
 				text(movie.path("original_language")),
 				positiveInt(movie.path("runtime")),
@@ -76,13 +83,32 @@ public record MovieFacts(long id, String title, Integer year, String posterPath,
 		return new ArrayList<>(items.values());
 	}
 
+	/** Acteurs distincts dans l'ordre du générique, avec leur photo. */
+	private static List<Named> people(JsonNode cast, int limit) {
+		Map<String, Named> people = new LinkedHashMap<>();
+		for (JsonNode person : cast) {
+			if (people.size() >= limit) {
+				break;
+			}
+			String key = person.path("id").asString("");
+			if (!key.isBlank()) {
+				people.putIfAbsent(key, person(key, person));
+			}
+		}
+		return new ArrayList<>(people.values());
+	}
+
+	private static Named person(String key, JsonNode person) {
+		return new Named(key, person.path("name").asString(""), text(person.path("profile_path")));
+	}
+
 	/** Membres de l'équipe dont {@code field} vaut {@code value}, distincts (un scénariste peut avoir deux postes). */
 	private static List<Named> crew(JsonNode credits, String field, String value) {
 		Map<String, Named> members = new LinkedHashMap<>();
 		for (JsonNode member : credits.path("crew")) {
 			String key = member.path("id").asString("");
 			if (value.equals(member.path(field).asString("")) && !key.isBlank()) {
-				members.putIfAbsent(key, new Named(key, member.path("name").asString("")));
+				members.putIfAbsent(key, person(key, member));
 			}
 		}
 		return new ArrayList<>(members.values());

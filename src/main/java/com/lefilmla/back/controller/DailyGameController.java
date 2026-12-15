@@ -10,7 +10,10 @@ import com.lefilmla.back.daily.GameState;
 import com.lefilmla.back.daily.GiveUpResponse;
 import com.lefilmla.back.daily.GuessRequest;
 import com.lefilmla.back.daily.GuessResponse;
+import com.lefilmla.back.daily.Hints;
 import com.lefilmla.back.daily.ImportRequest;
+import com.lefilmla.back.daily.Joker;
+import com.lefilmla.back.daily.JokerRequest;
 import com.lefilmla.back.daily.PlayerArchiveService;
 import com.lefilmla.back.daily.PlayerStats;
 import com.lefilmla.back.daily.PlayerStatsService;
@@ -19,6 +22,7 @@ import com.lefilmla.back.security.AuthenticatedUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
@@ -63,18 +67,26 @@ public class DailyGameController {
 		return service.search(q);
 	}
 
-	/** {@code attempts} : essais déjà faits par un joueur anonyme, pour les indices débloqués. */
+	/** {@code attempts} et {@code jokers} : essais faits et jokers pris par un joueur anonyme, pour ses indices. */
 	@GetMapping("/{date}")
 	DailyGameInfo info(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable String date,
-			@RequestParam(defaultValue = "0") @Min(0) @Max(MAX_ATTEMPTS) int attempts) {
-		return service.info(dates.resolve(date, user), user, attempts);
+			@RequestParam(defaultValue = "0") @Min(0) @Max(MAX_ATTEMPTS) int attempts,
+			@RequestParam(required = false) @Size(max = 20) List<Joker> jokers) {
+		return service.info(dates.resolve(date, user), user, attempts, jokers);
 	}
 
-	/** Affiche floutée (PNG) ; mise en cache par le navigateur seulement, le temps de la journée. */
-	@GetMapping(value = "/{date}/hints/poster", produces = MediaType.IMAGE_PNG_VALUE)
-	ResponseEntity<byte[]> poster(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable String date,
-			@RequestParam int level, @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_ATTEMPTS) int attempts) {
-		byte[] png = service.poster(dates.resolve(date, user), user, level, attempts);
+	/** Prend un joker ; renvoie les indices à jour. */
+	@PostMapping("/{date}/jokers")
+	Hints useJoker(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable String date,
+			@Valid @RequestBody JokerRequest request) {
+		return service.useJoker(dates.resolve(date, user), user, request);
+	}
+
+	/** Image d'un joker (PNG) ; mise en cache par le navigateur seulement, le temps de la journée. */
+	@GetMapping(value = "/{date}/hints/images/{joker}", produces = MediaType.IMAGE_PNG_VALUE)
+	ResponseEntity<byte[]> jokerImage(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable String date,
+			@PathVariable Joker joker, @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_ATTEMPTS) int attempts) {
+		byte[] png = service.jokerImage(dates.resolve(date, user), user, joker, attempts);
 		return ResponseEntity.ok()
 			.cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())
 			.contentType(MediaType.IMAGE_PNG)

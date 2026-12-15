@@ -66,12 +66,12 @@ public class TmdbClient {
 			.build(query));
 	}
 
-	/** Détails d'un film avec son équipe et son casting, pour le jeu « Le film du jour » ; mis en cache. */
+	/** Détails d'un film avec son équipe, son casting et ses mots-clés, pour le jeu « Le film du jour » ; mis en cache. */
 	@Cacheable(cacheNames = CacheConfig.TMDB, key = "'daily-movie:' + #id")
 	public JsonNode movieWithCredits(long id) {
 		return get(uri -> uri.path("/movie/{id}")
 			.queryParam("language", language)
-			.queryParam("append_to_response", "credits")
+			.queryParam("append_to_response", "credits,keywords")
 			.build(id));
 	}
 

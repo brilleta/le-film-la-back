@@ -67,8 +67,8 @@ class TmdbClientTest {
 	}
 
 	@Test
-	void movieWithCreditsAppendsCreditsOnly() {
-		server.expect(requestTo("https://tmdb.test/3/movie/603?language=fr-FR&append_to_response=credits"))
+	void movieWithCreditsAppendsCreditsAndKeywords() {
+		server.expect(requestTo("https://tmdb.test/3/movie/603?language=fr-FR&append_to_response=credits,keywords"))
 			.andRespond(withSuccess("{\"id\":603}", MediaType.APPLICATION_JSON));
 
 		assertThat(client.movieWithCredits(603).path("id").asInt()).isEqualTo(603);

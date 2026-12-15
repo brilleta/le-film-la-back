@@ -36,6 +36,11 @@ public class DailyGame {
 	@Column(nullable = false)
 	private int attempts;
 
+	/** Liste JSON de {@link JokerUse}, dans l'ordre où ils ont été pris (sérialisée par le service). */
+	@Column(nullable = false, columnDefinition = "jsonb")
+	@ColumnTransformer(write = "?::jsonb")
+	private String jokers;
+
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
 	private GameStatus status;
@@ -75,6 +80,10 @@ public class DailyGame {
 		}
 	}
 
+	void recordJokers(String jokers) {
+		this.jokers = jokers;
+	}
+
 	void finish(GameStatus status, int score, Instant now) {
 		this.status = status;
 		this.score = score;
@@ -95,6 +104,10 @@ public class DailyGame {
 
 	public String getGuesses() {
 		return guesses;
+	}
+
+	public String getJokers() {
+		return jokers;
 	}
 
 	public int getAttempts() {
