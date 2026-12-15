@@ -11,6 +11,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -152,6 +153,22 @@ class MovieComparatorTest {
 
 		assertThat(cast.status()).isEqualTo(Status.PARTIAL);
 		assertThat(cast.items()).containsExactly(new Item("Acteur B", true));
+	}
+
+	@Test
+	void commonActorComesWithTheGuessPhoto() {
+		people(guess, "cast", "[{\"id\":101,\"name\":\"Acteur B\",\"profile_path\":\"/b.jpg\"}]");
+
+		assertThat(criterion(Key.CAST).items()).containsExactly(new Item("Acteur B", true, "/b.jpg"));
+	}
+
+	@Test
+	void itemWithoutPhotoKeepsTheJsonOfSavedGames() {
+		JsonMapper json = JsonMapper.builder().build();
+
+		assertThat(json.writeValueAsString(new Item("Action", false))).isEqualTo("{\"label\":\"Action\",\"common\":false}");
+		assertThat(json.readValue("{\"label\":\"Acteur B\",\"common\":true}", Item.class))
+			.isEqualTo(new Item("Acteur B", true));
 	}
 
 	@Test

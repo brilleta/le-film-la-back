@@ -61,7 +61,7 @@ public class MovieComparator {
 		}
 		return criteria.stream()
 			.map(c -> new Criterion(c.key(), Status.CORRECT, null, c.value(),
-					c.items().stream().map(item -> new Item(item.label(), true)).toList()))
+					c.items().stream().map(item -> new Item(item.label(), true, item.image())).toList()))
 			.toList();
 	}
 
@@ -134,7 +134,7 @@ public class MovieComparator {
 		for (Named named : guess) {
 			boolean common = mysteryKeys.contains(named.key());
 			if (common || !commonOnly) {
-				items.add(new Item(named.label(), common));
+				items.add(new Item(named.label(), common, named.image()));
 			}
 		}
 		boolean overlap = guessKeys.stream().anyMatch(mysteryKeys::contains);

@@ -1,5 +1,6 @@
 package com.lefilmla.back.daily;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 
 /**
@@ -26,6 +27,14 @@ public record Criterion(Key key, Status status, Direction direction, String valu
 		HIGHER, LOWER
 	}
 
-	public record Item(String label, boolean common) {
+	/**
+	 * {@code image} : chemin TMDB de la photo (acteurs et équipe), absent du JSON sinon. Les parties enregistrées
+	 * avant son ajout n'en ont pas.
+	 */
+	public record Item(String label, boolean common, @JsonInclude(JsonInclude.Include.NON_NULL) String image) {
+
+		public Item(String label, boolean common) {
+			this(label, common, null);
+		}
 	}
 }

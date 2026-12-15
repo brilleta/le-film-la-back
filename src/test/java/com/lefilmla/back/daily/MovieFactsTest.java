@@ -75,6 +75,21 @@ class MovieFactsTest {
 	}
 
 	@Test
+	void peopleKeepTheirTmdbPhoto() {
+		ObjectNode movie = movie(1);
+		((ArrayNode) movie.get("credits").get("cast")).addObject()
+			.put("id", 102)
+			.put("name", "Acteur C")
+			.put("profile_path", "/c.jpg");
+		((ObjectNode) movie.get("credits").get("crew").get(0)).put("profile_path", "/real.jpg");
+
+		MovieFacts facts = ComparisonTestData.facts(movie);
+
+		assertThat(facts.cast()).extracting(Named::image).containsExactly(null, null, "/c.jpg");
+		assertThat(facts.directors()).containsExactly(new Named("200", "Réal A", "/real.jpg"));
+	}
+
+	@Test
 	void writerWithSeveralJobsAppearsOnce() {
 		ObjectNode movie = movie(1);
 		((ArrayNode) movie.get("credits").get("crew")).addObject()
