@@ -33,6 +33,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -63,11 +64,14 @@ class DailyPlayerGameIntegrationTest {
 	@Autowired
 	DailyCalendar calendar;
 
+	@Autowired
+	JdbcTemplate jdbc;
+
 	@MockitoBean
 	TmdbClient tmdbClient;
 
 	@MockitoBean
-	PosterBlurrer posterBlurrer;
+	HintImages hintImages;
 
 	private LocalDate today;
 
@@ -87,7 +91,7 @@ class DailyPlayerGameIntegrationTest {
 		when(tmdbClient.movieWithCredits(anyLong()))
 			.thenAnswer(invocation -> ComparisonTestData.movie(invocation.getArgument(0)));
 		when(tmdbClient.movieWithCredits(MYSTERY_ID)).thenReturn(mystery);
-		when(posterBlurrer.blurred(anyString(), anyInt())).thenReturn(new byte[] { 1 });
+		when(hintImages.shrunk(anyString(), anyInt())).thenReturn(new byte[] { 1 });
 		user = testAuth.createUser(Role.USER, AiAccess.NONE);
 		session = testAuth.sessionCookie(user);
 	}
@@ -110,7 +114,7 @@ class DailyPlayerGameIntegrationTest {
 		TestAuth.performWithCsrf(mockMvc, post("/api/daily/today/guesses").contentType(MediaType.APPLICATION_JSON)
 			.content("{\"tmdbId\":3,\"previousGuesses\":[10,11,12,13,14,15,16,17]}"), session)
 			.andExpect(jsonPath("$.attempts").value(2))
-			.andExpect(jsonPath("$.hints.posterLevel").value(0));
+			.andExpect(jsonPath("$.hints.jokers[0].unlocked").value(false));
 
 		String body = mockMvc.perform(get("/api/daily/today").cookie(session))
 			.andExpect(status().isOk())
@@ -140,22 +144,60 @@ class DailyPlayerGameIntegrationTest {
 		guess("today", 2).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("ALREADY_GUESSED"));
 	}
 
+	private ResultActions useJoker(String joker, Cookie cookie) throws Exception {
+		return TestAuth.performWithCsrf(mockMvc, post("/api/daily/today/jokers")
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("{\"joker\":\"" + joker + "\",\"attempts\":50,\"jokers\":[]}"), cookie);
+	}
+
 	@Test
-	void hintsFollowTheSavedNumberOfGuessesNotTheClient() throws Exception {
-		mockMvc.perform(get("/api/daily/today").param("attempts", "12").cookie(session))
-			.andExpect(jsonPath("$.hints.posterLevel").value(0));
-		mockMvc.perform(get("/api/daily/today/hints/poster").param("level", "1").param("attempts", "50").cookie(session))
+	void jokersFollowTheSavedGameNotTheClient() throws Exception {
+		mockMvc.perform(get("/api/daily/today").param("attempts", "12").param("jokers", "TAGLINE").cookie(session))
+			.andExpect(jsonPath("$.hints.jokers[0].unlocked").value(false))
+			.andExpect(jsonPath("$.hints.tagline").doesNotExist());
+		useJoker("TITLE", session).andExpect(status().isForbidden()).andExpect(jsonPath("$.error").value("HINT_LOCKED"));
+		mockMvc.perform(get("/api/daily/today/hints/images/POSTER_BLURRED").param("attempts", "50").cookie(session))
 			.andExpect(status().isForbidden());
 
 		for (long id = 2; id < 10; id++) {
 			guess("today", id).andExpect(status().isOk());
 		}
+		// palier atteint, mais l'image n'est servie qu'une fois le joker pris
+		mockMvc.perform(get("/api/daily/today/hints/images/POSTER_BLURRED").cookie(session))
+			.andExpect(status().isForbidden());
+
+		useJoker("TAGLINE", session).andExpect(status().isOk())
+			.andExpect(jsonPath("$.tagline").value("Un slogan"))
+			.andExpect(jsonPath("$.penalty").value(75));
+		useJoker("TAGLINE", session).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error").value("JOKER_USED"));
+		useJoker("POSTER_BLURRED", session).andExpect(status().isOk());
+		mockMvc.perform(get("/api/daily/today/hints/images/POSTER_BLURRED").cookie(session))
+			.andExpect(status().isOk());
+		mockMvc.perform(get("/api/daily/today").cookie(session))
+			.andExpect(jsonPath("$.hints.tagline").value("Un slogan"))
+			.andExpect(jsonPath("$.hints.penalty").value(200))
+			.andExpect(jsonPath("$.hints.jokers[5].used").value(true));
+
+		guess("today", MYSTERY_ID).andExpect(jsonPath("$.status").value("WON"))
+			.andExpect(jsonPath("$.score").value(1000 - 8 * 75 - 200));
+		useJoker("TITLE", session).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error").value("GAME_FINISHED"));
+	}
+
+	@Test
+	void hintsUnlockedForFreeBeforeJokersCostNothing() throws Exception {
+		for (long id = 2; id < 7; id++) {
+			guess("today", id);
+		}
+		// ce que fait la migration V10 pour une partie en cours à 5 essais
+		jdbc.update("update daily_game set jokers = '[{\"joker\":\"TAGLINE\",\"cost\":0}]'::jsonb where user_id = ?",
+				user.getId());
 
 		mockMvc.perform(get("/api/daily/today").cookie(session))
-			.andExpect(jsonPath("$.hints.posterLevel").value(1))
-			.andExpect(jsonPath("$.hints.tagline").isString());
-		mockMvc.perform(get("/api/daily/today/hints/poster").param("level", "1").cookie(session))
-			.andExpect(status().isOk());
+			.andExpect(jsonPath("$.hints.tagline").value("Un slogan"))
+			.andExpect(jsonPath("$.hints.penalty").value(0));
+		guess("today", MYSTERY_ID).andExpect(jsonPath("$.score").value(1000 - 5 * 75));
 	}
 
 	@Test
@@ -226,6 +268,14 @@ class DailyPlayerGameIntegrationTest {
 
 		importGame("today", "{\"guesses\":[5],\"gaveUp\":false}", session).andExpect(status().isConflict())
 			.andExpect(jsonPath("$.error").value("GAME_EXISTS"));
+	}
+
+	@Test
+	void importedGameKeepsOnlyTheJokersItsGuessesUnlocked() throws Exception {
+		importGame("today", "{\"guesses\":[2,3," + MYSTERY_ID + "],\"gaveUp\":false,\"jokers\":[\"TITLE\",\"FACE\",\"TAGLINE\"]}",
+				session)
+			.andExpect(jsonPath("$.status").value("WON"))
+			.andExpect(jsonPath("$.score").value(1000 - 2 * 75 - 100));
 	}
 
 	@Test
