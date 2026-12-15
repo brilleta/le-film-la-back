@@ -146,10 +146,10 @@ public class DailyGameService {
 		Joker joker = request.joker();
 		if (user == null) {
 			List<JokerUse> uses = anonymousUses(request.jokers());
-			jokerHints.checkUsable(date, joker, request.attempts(), JokerUse.jokers(uses));
+			jokerHints.checkUsable(date, joker, request.attemptsOrZero(), JokerUse.jokers(uses));
 			List<JokerUse> after = new ArrayList<>(uses);
 			after.add(JokerUse.paid(joker));
-			return jokerHints.hints(date, request.attempts(), after);
+			return jokerHints.hints(date, request.attemptsOrZero(), after);
 		}
 		DailyGame game = store.useJoker(user.id(), date, joker,
 				(attempts, used) -> jokerHints.checkUsable(date, joker, attempts, used));

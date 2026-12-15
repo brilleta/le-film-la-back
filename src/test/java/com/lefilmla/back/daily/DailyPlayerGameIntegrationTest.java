@@ -186,6 +186,19 @@ class DailyPlayerGameIntegrationTest {
 	}
 
 	@Test
+	void loggedInPlayerSendsOnlyTheJoker() throws Exception {
+		for (long id = 2; id < 5; id++) {
+			guess("today", id);
+		}
+		// le front n'envoie que le joker pour un connecté : sa partie en base fait foi
+		TestAuth.performWithCsrf(mockMvc, post("/api/daily/today/jokers")
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("{\"joker\":\"TITLE\"}"), session)
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.penalty").value(100));
+	}
+
+	@Test
 	void hintsUnlockedForFreeBeforeJokersCostNothing() throws Exception {
 		for (long id = 2; id < 7; id++) {
 			guess("today", id);
